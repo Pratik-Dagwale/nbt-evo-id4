@@ -1,6 +1,6 @@
 # Wired receiver bench guide
 
-Everything below runs off the car. This guide describes the in-memory test. See the [separate optional Windows phone check](../docs/phone-check.txt) for a real protocol query. The USB calls use memory fixtures. Only the TLS endpoints use a real cryptographic library. Nothing here makes a physical display or Bluetooth connection. The Windows program does not load these components.
+Everything below runs off the car. This guide describes the in-memory test. See the [separate optional Windows phone check](../docs/phone-check.txt) for a real protocol query. The USB calls use memory fixtures. OpenSSL secures the two local endpoints. The optional media check uses FFmpeg. Nothing here makes a physical display or Bluetooth connection. The Windows program does not load these components.
 
 ## What a successful exchange means
 
@@ -9,15 +9,34 @@ Run `make -C native test tls-test` on a POSIX build machine with OpenSSL 3 devel
 1. Exercise the USB mode change, re-enumeration, endpoint selection and version 1.6 exchange with test callbacks.
 2. Open a fresh client with a private test root and identity. The TLS client requires the test server's chain and exact DNS subject alternative name. The server independently verifies the client. Missing client authentication, the wrong name or an unknown issuer ends the exchange.
 3. Exchange unencrypted control frames on channel zero with flags 0x03, a two-byte big-endian length and the two-byte handshake message ID 0x0003. OpenSSL processes the enclosed TLS bytes. Partial reads are accumulated. A partial write, an extra message in the same read or a change of device ends the attempt.
-4. Verify both ends finished, clear the frame workspace, close the wired session and destroy the TLS client. There is no Android Auto authentication-complete message, service discovery, pairing or media flow.
+4. The handshake-only entry point stops here. The separate off-screen video exchange continues through discovery and a bounded video session. Both retire the client, clear their workspace and stop the wired session on return. The caller destroys the TLS object and releases its own transport resources.
 
-The experiment offers 1.6 and accepts plain 1.6 or 1.7 responses without extensions and uses TLS 1.2 with a dedicated test authority. It limits frames to 16 KiB including the header, 64 inbound messages, 256 KiB of peer TLS data and five seconds measured from the version response. These are local test limits. DNS identity checking and the chosen TLS profile are bench assumptions. They do not establish the Google or phone trust requirements. The QNX wrapper retires its USB binding after the version response. It cannot start this host-only test on a vehicle.
+The experiment offers 1.6 and accepts plain 1.6 or 1.7 responses without extensions and uses TLS 1.2 with a dedicated test authority. The handshake allows frames up to 16 KiB including the header, 64 inbound messages and 256 KiB of peer handshake data. The five-second budget starts at the version response and also covers any video transaction. These are local test limits. DNS identity checking and the chosen TLS profile are bench assumptions. They do not establish the Google or phone trust requirements. The QNX wrapper retires its USB binding after the version response. It cannot start this host-only test on a vehicle.
 
 The 22 integration cases include whole and byte-split exchanges, disconnects, malformed framing, refusal of an unknown issuer, a missed deadline and invalid order. Additional [client tests](tls/tests/client_test.c) cover incorrect names, one-way handshakes and invalid keys. Test material is generated for each run. Never add real certificates, private keys or captured phone data here.
 
 [Community tests on other hardware](https://github.com/Sq00ky/Supra-iDrive6-Android-Auto/blob/main/milestone-7/readme.md) report 1.7 replies to a 1.6 offer. The app version cannot predict a specific wire reply. Unknown extensions stop the experiment before TLS.
 
 See the community [framing reference](https://github.com/JanRi3D/OpenAuto/blob/main/docs/protocol-reference.md), [handshake notes](https://github.com/mrmees/open-android-auto/blob/main/docs/interactions/02-version-ssl-auth.md) and OpenSSL documentation for [peer verification](https://docs.openssl.org/3.0/man3/SSL_CTX_set_verify/) and [name checks](https://docs.openssl.org/3.0/man3/SSL_set1_host/). Community reports cannot establish device compatibility.
+
+## Encrypted video test
+
+Run the following from the repository root with OpenSSL 3 development files and FFmpeg with libx264 installed.
+
+```sh
+EV_VIDEO_PATTERN=1 make -C native tls-test
+```
+
+The [test peer](tls/tests/stream_test.c) replies with protocol 1.7, status zero and no extension. It uses generated certificates and the OpenSSL server API directly. The [receiver](tls/stream.c) runs on the other side of the in-memory transport. Nothing connects to a phone, BMW, network or physical display during this test.
+
+1. Both TLS endpoints complete the handshake. Only then can the receiver send the eight-byte plaintext authentication-complete indication. Service discovery and subsequent video messages travel inside encrypted TLS records. The test server verifies every expected response.
+2. The [discovery parser](discovery.c) validates the six supported optional fields without storing identities. It offers only channel 3, a provisional H.264 profile with 1280 × 720 coded pixels, 240 total vertical margin pixels, 140 dpi and frame-rate enum 1. The [AASDK definition](https://github.com/f1xpl/aasdk/blob/9ee5283245a630afce3a441696b9dde484ecbcd9/aasdk_proto/VideoFPSEnum.proto) uses this value for 30 fps. It remains a test assumption.
+3. The peer opens the video channel, selects configuration zero and starts a positive session. Focus refers only to an off-screen consumer. [The video handler](video.c) checks the message sequence, timestamps and Annex B boundaries. It acknowledges the correct session only after the consumer accepts the data and the connection and deadline checks pass. A successful stop requires a timed coded slice.
+4. For the optional codec check, FFmpeg generates a single moving-pattern test frame with a 1280 × 480 active area. The test sends it in several independently encrypted fragments, compares the recovered bitstream, then decodes both bitstreams and compares all 921,600 bytes of the cropped YUV 4:2:0 images. Temporary video and test identities are deleted on exit.
+
+**Limits.** The bench requires one TLS 1.2 AES-GCM application record per encrypted frame. It checks the external channel, flags, first-fragment length and ordering separately. Those frame headers are outside TLS. Video messages are limited to 256 KiB including the message ID and timestamp. The application phase accepts at most 128 records and 4,096 reads. The caller allocates the workspace outside the thread stack. A stop rejects already-buffered trailing bytes. There is no attempt to wait for later traffic. No continuous playback, phone credentials, real USB timing, on-device decoder, BMW focus grant, audio or controls are tested here.
+
+The 21 encrypted scenarios include split and combined reads, fragmented video, an untrusted server, changed attachment, timeouts, malformed requests, data corruption in the final fragment, a refusal by the consumer and a short acknowledgement write. Additional TLS tests check replay, truncation, record size and integrity. The [community protocol reference](https://github.com/JanRi3D/OpenAuto/blob/main/docs/protocol-reference.md) informs message and field choices. An independent compatible device still needs to verify interoperability.
 
 ## BMW display priority
 

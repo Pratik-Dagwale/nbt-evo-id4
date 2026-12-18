@@ -7,18 +7,20 @@ OUT ?= build
 WARN = -std=c99 -Wall -Wextra -Werror -pedantic
 CFLAGS ?= -O2
 COMMON = $(WARN) $(CFLAGS)
-CORE = aoa.c wired.c presentation.c viewport.c
+CORE = aoa.c wired.c presentation.c viewport.c discovery.c video.c
 DRIVER = qnx/usb_io.c qnx/receiver.c
-HEADERS = aoa.h wired.h presentation.h viewport.h qnx/usb_io.h qnx/receiver.h
+HEADERS = aoa.h wired.h presentation.h viewport.h discovery.h video.h qnx/usb_io.h qnx/receiver.h
 ARM_CC ?= clang
 ARM_FLAGS = --target=armv7-none-eabi -mfloat-abi=soft -ffreestanding -fno-builtin -Os $(WARN)
 
 .PHONY: test tls-test phone-test arm-check qnx-lib
-test: $(OUT)/aoa_test $(OUT)/wired_test $(OUT)/presentation_test $(OUT)/viewport_test $(OUT)/usb_io_test
+test: $(CORE:%.c=$(OUT)/%_test) $(OUT)/usb_io_test
 	$(OUT)/aoa_test
 	$(OUT)/wired_test
 	$(OUT)/presentation_test
 	$(OUT)/viewport_test
+	$(OUT)/discovery_test
+	$(OUT)/video_test
 	$(OUT)/usb_io_test
 	@echo 'QNX adapter logic passed with a test driver. No live USB access.'
 
@@ -48,15 +50,20 @@ $(OUT)/presentation_test: presentation.c presentation.h tests/presentation_test.
 $(OUT)/viewport_test: viewport.c viewport.h tests/viewport_test.c | $(OUT)
 	$(CC) $(COMMON) viewport.c tests/viewport_test.c -o $@
 
+$(OUT)/discovery_test: discovery.c discovery.h tests/discovery_test.c | $(OUT)
+	$(CC) $(COMMON) discovery.c tests/discovery_test.c -o $@
+
+$(OUT)/video_test: video.c video.h tests/video_test.c | $(OUT)
+	$(CC) $(COMMON) video.c tests/video_test.c -o $@
+
 $(OUT)/usb_io_test: $(CORE) $(DRIVER) $(HEADERS) qnx/tests/usbdi_double.h qnx/tests/usb_io_test.c | $(OUT)
 	$(CC) $(COMMON) -D_POSIX_C_SOURCE=200809L -DEV_QNX_USB_TEST_ONLY $(CORE) $(DRIVER) qnx/tests/usb_io_test.c -o $@
 
 # ARMv7 little-endian object check only. No system libraries, QNX ABI or image.
-arm-check: | $(OUT)
-	$(ARM_CC) $(ARM_FLAGS) -c aoa.c -o $(OUT)/aoa-arm.o
-	$(ARM_CC) $(ARM_FLAGS) -c wired.c -o $(OUT)/wired-arm.o
-	$(ARM_CC) $(ARM_FLAGS) -c presentation.c -o $(OUT)/presentation-arm.o
-	$(ARM_CC) $(ARM_FLAGS) -c viewport.c -o $(OUT)/viewport-arm.o
+$(OUT)/%-arm.o: %.c $(HEADERS) | $(OUT)
+	$(ARM_CC) $(ARM_FLAGS) -c $< -o $@
+
+arm-check: $(CORE:%.c=$(OUT)/%-arm.o)
 	@for obj in $(CORE:%.c=$(OUT)/%-arm.o); do \
 	  readelf -h "$$obj" | grep 'Machine:.*ARM' && \
 	  readelf -h "$$obj" | grep 'Data:.*little endian' && \
@@ -67,10 +74,9 @@ arm-check: | $(OUT)
 # target variant validated against the matching hardware by its integrator.
 qnx-lib: | $(OUT)
 	@test -n "$$QNX_TARGET" && test -n "$$QNX_HOST" || { echo 'QNX SDK environment required'; exit 1; }
-	$(QCC) -V$(QNX_VARIANT) -Wc,-std=gnu99 -O2 -c aoa.c -o $(OUT)/aoa-qnx.o
-	$(QCC) -V$(QNX_VARIANT) -Wc,-std=gnu99 -O2 -c wired.c -o $(OUT)/wired-qnx.o
-	$(QCC) -V$(QNX_VARIANT) -Wc,-std=gnu99 -O2 -c presentation.c -o $(OUT)/presentation-qnx.o
-	$(QCC) -V$(QNX_VARIANT) -Wc,-std=gnu99 -O2 -c viewport.c -o $(OUT)/viewport-qnx.o
+	@for src in $(CORE); do \
+	  $(QCC) -V$(QNX_VARIANT) -Wc,-std=gnu99 -O2 -c "$$src" -o "$(OUT)/$${src%.c}-qnx.o" || exit 1; \
+	done
 	$(QCC) -V$(QNX_VARIANT) -Wc,-std=gnu99 -O2 -c qnx/usb_io.c -o $(OUT)/usb-io-qnx.o
 	$(QCC) -V$(QNX_VARIANT) -Wc,-std=gnu99 -O2 -c qnx/receiver.c -o $(OUT)/receiver-qnx.o
 	$(QNX_AR) rcs $(OUT)/libevowire.a $(CORE:%.c=$(OUT)/%-qnx.o) $(OUT)/usb-io-qnx.o $(OUT)/receiver-qnx.o

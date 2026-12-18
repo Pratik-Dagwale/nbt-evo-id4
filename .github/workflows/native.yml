@@ -17,7 +17,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Run USB, TLS and presentation tests
+      - name: Ensure FFmpeg is available for the generated H.264 pattern
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get -q update
+            sudo apt-get -q install -y --no-install-recommends ffmpeg
+          fi
+      - name: Run USB, secure discovery, H.264 and presentation tests
+        env:
+          EV_VIDEO_PATTERN: "1"
         run: make test tls-test phone-test CC=gcc
       - name: Run with address and undefined behaviour sanitizers
         env:

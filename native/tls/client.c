@@ -1,5 +1,7 @@
 #include "client.h"
+#include "link.h"
 
+#include <openssl/crypto.h>
 #include <openssl/err.h>
 #include <openssl/ssl.h>
 #include <openssl/x509v3.h>
@@ -15,8 +17,7 @@ enum { MAX_PEER_BYTES = 256 * 1024 };
 struct ev_tls_client {
     SSL *ssl;
     size_t received;
-    int started;
-    int stopped;
+    enum { TLS_NEW, TLS_HANDSHAKING, TLS_READY, TLS_FAILED } phase;
     int requested;
     int signed_proof;
 };
@@ -149,6 +150,11 @@ fail:
     return NULL;
 }
 
+void ev_tls_retire(ev_tls_client *client)
+{
+    if (client) client->phase = TLS_FAILED;
+}
+
 void ev_tls_destroy(ev_tls_client *tls)
 {
     if (!tls) return;
@@ -162,14 +168,18 @@ int ev_tls_step(ev_tls_client *tls, const uint8_t *in, size_t in_len,
     SSL *ssl;
     BIO *input, *output;
     size_t n, pending;
-    int status;
+    int status, expected;
     if (out_len) *out_len = 0;
-    if (!tls || tls->stopped) return -1;
-    tls->stopped = 1;
-    if (!out_len || !out || !capacity || (!in && in_len) ||
-        (in_len != 0) != tls->started || in_len > MAX_PEER_BYTES - tls->received)
+    if (!tls) return -1;
+    expected = in_len ? TLS_HANDSHAKING : TLS_NEW;
+    if ((int)tls->phase != expected) {
+        tls->phase = TLS_FAILED;
         return -1;
-    tls->started = 1;
+    }
+    tls->phase = TLS_FAILED;
+    if (!out_len || !out || !capacity || (!in && in_len) ||
+        in_len > MAX_PEER_BYTES - tls->received)
+        return -1;
     tls->received += in_len;
     ssl = tls->ssl;
     input = SSL_get_rbio(ssl);
@@ -196,6 +206,84 @@ int ev_tls_step(ev_tls_client *tls, const uint8_t *in, size_t in_len,
         (pending && (BIO_read_ex(output, out, pending, &n) != 1 || n != pending)))
         return -1;
     *out_len = pending;
-    tls->stopped = status;
+    tls->phase = status ? TLS_READY : TLS_HANDSHAKING;
     return status;
+}
+
+/* This profile only negotiates uncompressed TLS 1.2 AES-GCM. RFC 5288
+ * adds an eight-byte explicit nonce and sixteen-byte tag to the payload.
+ * OpenSSL handles all cryptography, sequence numbers and tag checks. */
+static int whole_record(const uint8_t *p, size_t len)
+{
+    return len > EV_TLS_RECORD_OVERHEAD &&
+           len <= EV_TLS_RECORD_LIMIT + EV_TLS_RECORD_OVERHEAD &&
+           p[0] == SSL3_RT_APPLICATION_DATA && p[1] == 3 && p[2] == 3 &&
+           (((size_t)p[3] << 8) | p[4]) == len - 5;
+}
+
+static int at_boundary(SSL *ssl)
+{
+    return SSL_version(ssl) == TLS1_2_VERSION && SSL_is_init_finished(ssl) &&
+           !SSL_get_shutdown(ssl) && !SSL_renegotiate_pending(ssl) &&
+           !SSL_has_pending(ssl) && !BIO_ctrl_pending(SSL_get_rbio(ssl)) &&
+           !BIO_ctrl_pending(SSL_get_wbio(ssl));
+}
+
+/* A failed or out-of-order operation must never advance to a usable state. */
+static int begin_record(ev_tls_client *tls, const uint8_t *in,
+                        uint8_t *out, size_t *out_len)
+{
+    int ready;
+    if (out_len) *out_len = 0;
+    if (!tls) return 0;
+    ready = tls->phase == TLS_READY;
+    tls->phase = TLS_FAILED;
+    return ready && in && out && out_len && in != out && at_boundary(tls->ssl);
+}
+
+int ev_tls_open_record(ev_tls_client *tls, const uint8_t *in, size_t in_len,
+                       uint8_t *out, size_t capacity, size_t *out_len)
+{
+    uint8_t *plain;
+    size_t size, n;
+    int ok;
+    if (!begin_record(tls, in, out, out_len) || !whole_record(in, in_len))
+        return 0;
+    size = in_len - EV_TLS_RECORD_OVERHEAD;
+    if (size > capacity ||
+        BIO_write_ex(SSL_get_rbio(tls->ssl), in, in_len, &n) != 1 || n != in_len)
+        return 0;
+    plain = OPENSSL_malloc(size);
+    if (!plain) return 0;
+    ERR_clear_error();
+    ok = SSL_read_ex(tls->ssl, plain, size, &n) == 1 && n == size &&
+         at_boundary(tls->ssl);
+    if (ok) {
+        memcpy(out, plain, size);
+        *out_len = size;
+        tls->phase = TLS_READY;
+    }
+    OPENSSL_clear_free(plain, size);
+    return ok;
+}
+
+int ev_tls_seal_record(ev_tls_client *tls, const uint8_t *in, size_t in_len,
+                       uint8_t *out, size_t capacity, size_t *out_len)
+{
+    BIO *wire;
+    size_t n, size;
+    if (!begin_record(tls, in, out, out_len) || !in_len ||
+        in_len > EV_TLS_RECORD_LIMIT) return 0;
+    size = in_len + EV_TLS_RECORD_OVERHEAD;
+    if (size > capacity) return 0;
+    wire = SSL_get_wbio(tls->ssl);
+    ERR_clear_error();
+    if (SSL_write_ex(tls->ssl, in, in_len, &n) != 1 || n != in_len ||
+        BIO_ctrl_pending(wire) != size ||
+        BIO_read_ex(wire, out, size, &n) != 1 || n != size ||
+        !whole_record(out, n) || !at_boundary(tls->ssl))
+        return 0;
+    *out_len = size;
+    tls->phase = TLS_READY;
+    return 1;
 }

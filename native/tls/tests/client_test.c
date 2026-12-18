@@ -5,6 +5,7 @@
 #include <openssl/x509v3.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define CHECK(expr) do {                                                    \
     if (!(expr)) {                                                          \
@@ -51,8 +52,8 @@ enum expected { SUCCESS, CLIENT_REJECTS, SERVER_REJECTS };
 
 /* Exercise both TLS endpoints in memory. A rejection must be explicit
  * (no early EOF, loop limit, or stuck state counts as a negative test). */
-static void exchange(ev_tls_client *client, SSL *peer, enum expected expected,
-                     size_t fragment, int append_junk)
+static void handshake(ev_tls_client *client, SSL *peer, enum expected expected,
+                      size_t fragment, int append_junk)
 {
     uint8_t from_client[16384], from_peer[16384];
     size_t client_bytes, server_bytes, offset, block, n;
@@ -105,10 +106,135 @@ static void exchange(ev_tls_client *client, SSL *peer, enum expected expected,
         CHECK(c == -1);
         if (expected == SERVER_REJECTS) CHECK(s == -1);
     }
-    CHECK(ev_tls_step(client, NULL, 0, from_client, sizeof from_client, &n) == -1);
-    CHECK(!n);
+}
+
+/* All three entry points stay closed after any terminal failure. */
+static void check_stopped(ev_tls_client *client)
+{
+    uint8_t in[] = {1}, out[128];
+    size_t n = 47;
+    CHECK(!ev_tls_seal_record(client, in, sizeof in, out, sizeof out, &n) && !n);
+    n = 47;
+    CHECK(!ev_tls_open_record(client, in, sizeof in, out, sizeof out, &n) && !n);
+    n = 47;
+    CHECK(ev_tls_step(client, NULL, 0, out, sizeof out, &n) == -1 && !n);
+}
+
+static void exchange(ev_tls_client *client, SSL *peer, enum expected expected,
+                     size_t fragment, int append_junk)
+{
+    uint8_t buf[4096];
+    size_t n;
+    handshake(client,peer,expected,fragment,append_junk);
+    if (expected != SUCCESS) check_stopped(client);
+    CHECK(ev_tls_step(client, NULL, 0, buf, sizeof buf, &n) == -1 && !n);
+    check_stopped(client);
     ev_tls_destroy(client);
     SSL_free(peer);
+}
+
+static size_t send_record(SSL *peer, const uint8_t *data, size_t len, uint8_t *wire)
+{
+    size_t n;
+    CHECK(SSL_write_ex(peer, data, len, &n) == 1 && n == len);
+    CHECK(BIO_read_ex(SSL_get_wbio(peer), wire, len+EV_TLS_RECORD_OVERHEAD, &n) == 1);
+    CHECK(n == len+EV_TLS_RECORD_OVERHEAD && !BIO_ctrl_pending(SSL_get_wbio(peer)));
+    return n;
+}
+
+static void roundtrip(void)
+{
+    ev_tls_client *client = create("ca.pem", "bench.test");
+    SSL *peer = server("server.pem", "server.key", "ca.pem");
+    uint8_t data[EV_TLS_RECORD_LIMIT], received[EV_TLS_RECORD_LIMIT];
+    uint8_t wire[EV_TLS_RECORD_LIMIT + EV_TLS_RECORD_OVERHEAD];
+    const size_t lengths[] = { 1, 37, sizeof data, 2 };
+    size_t i, size, n;
+    handshake(client,peer,SUCCESS,1,0);
+    for (i = 0; i < sizeof data; ++i) data[i] = (uint8_t)i;
+    for (i = 0; i < sizeof lengths / sizeof *lengths; ++i) {
+        size_t len = lengths[i];
+        data[0] = (uint8_t)i;
+        size = send_record(peer, data, len, wire);
+        CHECK(ev_tls_open_record(client, wire, size, received, len, &n) == 1);
+        CHECK(n == len && !memcmp(received, data, len));
+        data[0] += 4;
+        CHECK(ev_tls_seal_record(client, data, len, wire, size, &n) == 1 && n == size);
+        CHECK(BIO_write_ex(SSL_get_rbio(peer), wire, size, &n) == 1 && n == size);
+        CHECK(SSL_read_ex(peer, received, sizeof received, &n) == 1);
+        CHECK(n == len && !memcmp(received, data, len));
+    }
+    ev_tls_destroy(client);
+    SSL_free(peer);
+}
+
+enum mistake {
+    BAD_TAG, REPLAY, SKIPPED, TRUNCATED, EXTRA, STACKED, NON_DATA,
+    BAD_VERSION, BAD_LENGTH, SMALL_OUTPUT, BIG_RECORD, SMALL_WIRE,
+    BIG_PLAIN, NO_PLAIN, NO_RESULT, END_MISTAKES
+};
+
+static void rejects(enum mistake mode)
+{
+    ev_tls_client *client = create("ca.pem", "bench.test");
+    SSL *peer = server("server.pem", "server.key", "ca.pem");
+    uint8_t data[EV_TLS_RECORD_LIMIT+1] = {1,2,3,4};
+    uint8_t wire[sizeof data + EV_TLS_RECORD_OVERHEAD], out[sizeof wire];
+    size_t n, size, cap = sizeof out;
+    handshake(client,peer,SUCCESS,16384,0);
+    size = send_record(peer, data, mode == BIG_RECORD ? EV_TLS_RECORD_LIMIT : 4, wire);
+    switch (mode) {
+    case BAD_TAG: wire[size-1] ^= 1; break;
+    case REPLAY: CHECK(ev_tls_open_record(client,wire,size,out,cap,&n)); break;
+    case SKIPPED: size = send_record(peer,data,4,wire); break;
+    case TRUNCATED: --size; break;
+    case EXTRA: wire[size++] = 1; break;
+    case STACKED: size += send_record(peer,data,4,wire+size); break;
+    case NON_DATA: wire[0] = SSL3_RT_HANDSHAKE; break;
+    case BAD_VERSION: wire[2] = 2; break;
+    case BAD_LENGTH: ++wire[4]; break;
+    case SMALL_OUTPUT: cap = 3; break;
+    case BIG_RECORD: wire[size++] = 1; ++wire[4]; break;
+    case SMALL_WIRE: cap = size-1; break;
+    case BIG_PLAIN: size = sizeof data; break;
+    case NO_PLAIN: size = 0; break;
+    default: break;
+    }
+    n = 47;
+    memset(out, 0xaa, sizeof out);
+    if (mode == NO_RESULT) {
+        CHECK(!ev_tls_open_record(client,wire,size,out,cap,NULL));
+    } else if (mode >= SMALL_WIRE) {
+        CHECK(!ev_tls_seal_record(client,data,size,out,cap,&n) && !n);
+    } else {
+        size_t i;
+        CHECK(!ev_tls_open_record(client,wire,size,out,cap,&n) && !n);
+        for (i=0; i<sizeof out; ++i) CHECK(out[i] == 0xaa);
+    }
+    check_stopped(client);
+    ev_tls_destroy(client);
+    SSL_free(peer);
+}
+
+static void records(void)
+{
+    ev_tls_client *client;
+    uint8_t buf[4096], data[] = {1};
+    size_t n = 47;
+    enum mistake mode;
+    check_stopped(NULL);
+    client = create("ca.pem","bench.test");
+    CHECK(client && !ev_tls_seal_record(client,data,1,buf,sizeof buf,&n) && !n);
+    check_stopped(client);
+    ev_tls_destroy(client);
+    client = create("ca.pem","bench.test");
+    CHECK(client && !ev_tls_step(client,NULL,0,buf,sizeof buf,&n) && n);
+    CHECK(!ev_tls_open_record(client,buf,n,data,sizeof data,&n) && !n);
+    check_stopped(client);
+    ev_tls_destroy(client);
+    roundtrip();
+    for (mode = BAD_TAG; mode < END_MISTAKES; ++mode) rejects(mode);
+    puts("TLS application record round trips and rejection tests passed.");
 }
 
 static void bad_arguments(void)
@@ -158,6 +284,7 @@ static void bad_arguments(void)
 int main(void)
 {
     bad_arguments();
+    records();
     exchange(create("ca.pem", "bench.test"),
              server("server.pem", "server.key", "ca.pem"), SUCCESS, 16384, 0);
     exchange(create("ca.pem", "bench.test"),

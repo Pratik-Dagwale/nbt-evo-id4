@@ -4,7 +4,9 @@
 > **Use at your own risk. Keep ENET disconnected.**
 > This is experimental software. There is **no working BMW head-unit installer or tested recovery procedure** for stock NBT Evo ID4 here. Never copy these files to a vehicle or run the original NBT installers on an Evo. Incompatible software can disable the display, reversing camera, audio or other functions and may require professional repair. A successful PC or phone check cannot make a car safe to modify.
 
-The goal is wired Android Auto on stock NBT Evo ID4 without an MMI box. [Native receiver work](native/README.md) covers USB negotiation, the version exchange, a restricted TLS experiment and display priority logic. Real phone authentication, BMW integration and end-to-end projection remain unverified.
+The goal is wired Android Auto on stock NBT Evo ID4 without an MMI box. The [native receiver](native/README.md) now handles an encrypted video-only session on an isolated test bench. A generated 720p H.264 frame travels through service discovery, channel setup, reassembly and delivery. FFmpeg compares the image before and after transport. [See the test and its limits](native/bench.md#encrypted-video-test).
+
+A successful version check on a phone establishes only the first protocol exchange. The encrypted tests use separate test identities. Real phone authentication, direct USB accessory operation on the head unit, BMW integration and end-to-end projection remain unverified. The Windows downloads below are unchanged by this source update.
 
 ## Windows tools 1.1
 

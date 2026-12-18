@@ -17,6 +17,10 @@ Keep VINs, serial numbers, account details, diagnostic logs, firmware and activa
 
 The separate [EvoPhoneCheck instructions](phone-check.txt) explain how to ask a real Android Auto developer server for its protocol version. This is optional. It requires temporary USB debugging on a trusted laptop, which grants powerful access to the phone. Skip this if you have any doubts. The only useful result is the EV1 line. The test does not use the BMW or prove projection.
 
+### After a successful reply
+
+A plain protocol 1.7 reply with status zero and no extension is accepted by the receiver. A successful cleanup means the forwarding command reported removal. It does not change the phone settings. Stop the phone server, disconnect USB and restore debugging settings. There is no need to repeat the test or send any more phone information. The [encrypted video test](../native/bench.md#encrypted-video-test) uses separate temporary identities. It cannot authenticate a real phone or authorise a vehicle installation.
+
 ## Factory display and calls
 
 The [display tests](../native/bench.md) feed synthetic state changes to the receiver library. They cannot verify what a real camera or warning will do. Keep the factory Bluetooth pairing unchanged. Even when a USB port plays music, its ability to hand a phone to a projection receiver remains unproven.

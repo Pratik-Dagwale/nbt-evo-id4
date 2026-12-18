@@ -1,14 +1,6 @@
-#include "handshake.h"
+#include "link.h"
 
-typedef struct {
-    ev_wired *s;
-    const ev_attachment *device;
-    ev_bulk_fn bulk;
-    void *context;
-    uint64_t start;
-} exchange;
-
-static ev_result check(exchange *x, unsigned *budget)
+ev_result ev_link_check(ev_link *x, unsigned *budget)
 {
     ev_wired *s = x->s;
     const ev_attachment *d = x->device;
@@ -28,14 +20,14 @@ static ev_result check(exchange *x, unsigned *budget)
 
 /* A single unencrypted AAP control message may span several reads. Reject
  * multiplexing, AAP-level fragmentation and coalesced frames in this subset. */
-static ev_result receive(exchange *x, uint8_t *p, size_t *size)
+static ev_result receive(ev_link *x, uint8_t *p, size_t *size)
 {
     size_t used = 0, expected = 0;
     for (;;) {
         unsigned ms;
         uint16_t room = (uint16_t)(EV_TLS_FRAME - used);
         int n;
-        ev_result e = check(x, &ms);
+        ev_result e = ev_link_check(x, &ms);
         if (e != EV_OK) return e;
         n = x->bulk(x->context, x->s->pipes.bulk_in, p + used, room, ms);
         if (n <= 0 || n > room) return EV_TRANSPORT;
@@ -49,18 +41,18 @@ static ev_result receive(exchange *x, uint8_t *p, size_t *size)
         if (p[4] != 0 || p[5] != 3) return EV_FRAMING;
         if (used == expected) {
             *size = used - 6;
-            return check(x, &ms);
+            return ev_link_check(x, &ms);
         }
     }
 }
 
-static ev_result run(exchange *x, ev_tls_client *client, ev_tls_workspace *work)
+static ev_result ev_link_run(ev_link *x, ev_tls_client *client, ev_tls_workspace *work)
 {
     uint8_t *tx = work->tx;
     const ev_version *reply = &x->s->version;
     size_t input = 0, output = 0;
     unsigned frames = 0, ms;
-    ev_result e = check(x, &ms);
+    ev_result e = ev_link_check(x, &ms);
     if (e != EV_OK) return e;
     /* A 1.6 offer can receive a 1.7 match. Keep the bench restricted to
      * these two bare replies until extension semantics are implemented. */
@@ -72,7 +64,7 @@ static ev_result run(exchange *x, ev_tls_client *client, ev_tls_workspace *work)
         int done = ev_tls_step(client, input ? work->rx + 6 : NULL, input,
                                tx + 6, EV_TLS_FRAME - 6, &output);
         if (done < 0 || (!frames && (done || !output))) return EV_TLS_ERROR;
-        e = check(x, &ms);
+        e = ev_link_check(x, &ms);
         if (e != EV_OK) return e;
         if (output) {
             uint16_t count = (uint16_t)(output + 6);
@@ -84,7 +76,7 @@ static ev_result run(exchange *x, ev_tls_client *client, ev_tls_workspace *work)
             tx[5] = 3;
             if (x->bulk(x->context, x->s->pipes.bulk_out, tx, count, ms) != count)
                 return EV_TRANSPORT;
-            e = check(x, &ms);
+            e = ev_link_check(x, &ms);
             if (e != EV_OK) return e;
         }
         if (done) return EV_OK;
@@ -94,23 +86,36 @@ static ev_result run(exchange *x, ev_tls_client *client, ev_tls_workspace *work)
     }
 }
 
+ev_result ev_link_handshake(ev_link *x, ev_tls_client *client, ev_tls_workspace *work)
+{
+    if (!x || !x->s) return EV_INVALID;
+    if (x->s->phase != EV_VERSION_ACCEPTED) return EV_ORDER;
+    if (!x->s->clock || !client || !x->bulk || !work) return EV_INVALID;
+    x->start = x->s->last;
+    return ev_link_run(x,client,work);
+}
+
+ev_result ev_link_end(ev_wired *s, ev_tls_client *client, void *work,
+                      size_t size, ev_result result)
+{
+    if (work) {
+        size_t i;
+        volatile uint8_t *p = (volatile uint8_t *)work;
+        for (i = 0; i < size; ++i) p[i] = 0;
+    }
+    ev_tls_retire(client);
+    if (s) {
+        ev_wired_stop(s);
+        s->result = result;
+    }
+    return result;
+}
+
 ev_result ev_tls_exchange(ev_wired *s, const ev_attachment *current,
                           ev_bulk_fn bulk, void *context, ev_tls_client *client,
                           ev_tls_workspace *work)
 {
-    ev_result result = EV_INVALID;
-    if (!s) return result;
-    if (s->phase != EV_VERSION_ACCEPTED) result = EV_ORDER;
-    else if (s->clock && client && bulk && work) {
-        exchange x = {s,current,bulk,context,s->last};
-        result = run(&x,client,work);
-    }
-    if (work) {
-        size_t i;
-        volatile uint8_t *p = (volatile uint8_t *)work;
-        for (i = 0; i < sizeof *work; ++i) p[i] = 0;
-    }
-    ev_wired_stop(s);
-    s->result = result;
-    return result;
+    ev_link x = {s,current,bulk,context,0};
+    ev_result r = ev_link_handshake(&x,client,work);
+    return ev_link_end(s,client,work,sizeof *work,r);
 }

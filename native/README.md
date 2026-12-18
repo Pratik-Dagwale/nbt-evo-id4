@@ -1,6 +1,6 @@
 # Wired Android Auto receiver for NBT Evo ID4
 
-**In development. No installation or car-side test is available.** This C99 library aims to support wired projection without an external box. Its demonstration path exchanges USB and protocol messages with test code and completes real mutual TLS with a temporary local identity. The phone, QNX and BMW interfaces remain unverified. No BMW credentials, Android Auto credentials or firmware are included.
+**In development. No installation or car-side test is available.** This C99 library aims to support wired projection without an external box. Its isolated video test exchanges messages over a memory-backed transport, verifies both temporary TLS identities and receives an H.264 test pattern. Authenticated phone streaming, the QNX driver and BMW interfaces remain unverified. No BMW credentials, Android Auto credentials or firmware are included.
 
 The [bench guide](bench.md) separates the wired path from display ownership, explains the limited protocol subset and lists hardware work still required. Neither a successful version exchange nor a successful test handshake enables projection.
 
@@ -11,7 +11,10 @@ The [bench guide](bench.md) separates the wired path from display ownership, exp
 | [aoa.c](aoa.c) | Android Open Accessory (AOA) protocol 1 or 2 detection, indexed Android Auto dispatch strings and a single switch request on an explicitly selected phone. |
 | [wired.c](wired.c) | Check re-enumeration on the same physical USB port with a fresh attachment identity, parse the active configuration, send a 1.6 version request, accumulate split reads and validate the phone response. |
 | [phone/session.c](phone/session.c) and [phone/bridge.c](phone/bridge.c) | Optional Windows program for one protocol version request using a USB-only ADB forward to the Android Auto developer server. It uses the same encoder and parser, with no access to the car. |
-| [tls/handshake.c](tls/handshake.c) and [tls/client.c](tls/client.c) | Frame a bounded control channel exchange after version 1.6 and verify the two TLS endpoints on an isolated OpenSSL 3 test bench. |
+| [tls/handshake.c](tls/handshake.c) and [tls/client.c](tls/client.c) | Accept bare 1.6 and 1.7 matches to a 1.6 offer. Authenticate the two OpenSSL 3 bench endpoints and protect application records. |
+| [discovery.c](discovery.c) | Check the service request without logging or retaining phone fields. Offer a single widescreen test video channel. |
+| [video.c](video.c) | Validate opening, configuration, start, Annex B payloads and stop. Send acknowledgements only for accepted data. |
+| [tls/stream.c](tls/stream.c) | Combine the bounded handshake, encrypted negotiation and reassembly with an off-screen consumer. Both endpoints are local in the tests. |
 | [presentation.c](presentation.c) | Reject unsafe or stale display evidence, revoke queued work and ask the host to give back display, input and sound. |
 | [viewport.c](viewport.c) | Validate agreed video padding and calculate aspect-preserving rectangles for a confirmed drawing area. |
 | [qnx/usb_io.c](qnx/usb_io.c) | Candidate QNX 6.5 USB DDK adapter for already-open endpoints. Uses synchronous requests, bounded timeouts, driver-owned communications memory and status checks. No driver takeover. |
@@ -31,7 +34,7 @@ Only an authorised, isolated development bench is in scope for the native USB re
 
 ## Tests and build limits
 
-On Windows 11 with x64 MinGW-w64 GCC and GNU ar, run `native\check.cmd` from the repo root to create `native\build\libevocore.a` and run four portable tests. That library targets Windows and omits QNX and OpenSSL. A successful check makes no changes to the phone or car.
+On Windows 11 with x64 MinGW-w64 GCC and GNU ar, run `native\check.cmd` from the repo root to create `native\build\libevocore.a` and run six portable tests. That library targets Windows and omits QNX and OpenSSL. A successful check makes no changes to the phone or car.
 
 On a POSIX system use Make and GCC or Clang. The separate `tls-test` target requires the OpenSSL 3 command line, headers and libraries. It creates short-lived test identities in a private temporary directory and deletes the directory on exit. The ARM check needs Clang and readelf.
 
@@ -40,6 +43,8 @@ make -C native test tls-test
 make -C native test tls-test CC=clang OUT=build/sanitized CFLAGS="-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined"
 make -C native arm-check
 ```
+
+To include the generated H.264 frame and independent decoder comparison, install FFmpeg with libx264 and run `EV_VIDEO_PATTERN=1 make -C native tls-test`. See the [encrypted video test](bench.md#encrypted-video-test).
 
 The native receiver tests use memory fixtures. The optional Linux target `make -C native phone-test` requires Python 3, binds only loopback port 5277 and uses a fake USB bridge. Close conflicting developer tools first. They cover truncated USB descriptors, duplicate endpoints, short writes, refused phone versions, changed or stale attachments, clock failure, late replies and all 65,536 possible length values and 65,536 status values. The QNX adapter test uses a deliberately isolated driver double. The synthetic constants and structures cannot be used as SDK definitions. No test accesses a physical phone or car.
 
@@ -51,7 +56,7 @@ The separate `make -C native qnx-lib` target is intended for a licensed QNX deve
 
 - Confirm the actual hardware revision, QNX SDK and USB stack against a matching, independently recoverable ID4 unit. Establish a supported platform integration path. There is no demonstrated native plug-in mechanism for this firmware here.
 - Validate actual USB ownership, phone enumeration and clean device release on an isolated bench. Confirm the version exchange with an authorised phone before continuing.
-- Establish a supported Android Auto trust and identity policy, authorised credentials, a compatible target TLS build and actual authentication. Implement service discovery and media negotiation. Test identities cannot be used with a phone.
+- Establish a supported Android Auto trust and identity policy, authorised credentials, a compatible target TLS build and actual authentication. Validate the restricted service discovery and video negotiation against an authorised peer, then add the missing channels. Test identities cannot be used with a phone.
 - Integrate the ID4 video decoder, display ownership, iDrive controls, microphone, audio mixing, call routing and priority for factory warnings and camera views. Validate factory behaviour, disconnects, sleep and recovery before any vehicle test.
 
 ## Evidence and engineering assumptions
