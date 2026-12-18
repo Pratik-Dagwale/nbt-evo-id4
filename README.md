@@ -1,8 +1,8 @@
 # NBT Evo ID4 and wired Android Auto
 
-**Native receiver development has started. There is no vehicle installer.** The [native C library](native/README.md) implements phone USB accessory setup and Android Auto version exchange. The QNX adapter still requires the real SDK and an independent hardware bench. There is no live display, sound or iDrive control yet. The [owner testing notes](docs/owner-testing.md) explain what can be checked without risking a car.
+**Development source only. There is no vehicle installer or tested rollback.** Keep ENET disconnected. The goal is wired projection on stock NBT Evo ID4 without an MMI box. No version here runs Android Auto on a BMW. See the [owner testing notes](docs/owner-testing.md).
 
-The native source is separate from the Windows utility below. No MMI box is part of the native design. Nothing in this repository should be written to a head unit.
+The [native C library](native/README.md) now includes Android USB negotiation, a limited version exchange, a [mutual TLS bench test](native/bench.md), widescreen video layout and a guard that requests release of display, audio and controls for the factory camera, warnings or calls. Hardware signals and release actions still need a supported BMW host. No live phone authentication, video, sound or iDrive input has been established. The Windows utility below is separate.
 
 ## EvoBench desktop utility
 
@@ -53,6 +53,6 @@ Reviewed 18 December 2026. No verified software-only receiver for stock **NBTevo
 
 ## Build and verify
 
-On Windows with x64 MinGW-w64 GCC on PATH, run `build.cmd`. This runs the C tests and creates `build\EvoBench.exe`. No administrator privileges, network services or additional runtimes are required by the utility. See [verification and build notes](docs/testing.md) for the portable build and test coverage. [Windows CI](https://github.com/Pratik-Dagwale/nbt-evo-id4/actions) builds against Windows headers, tests the GUI and saves a separate native artifact.
+On Windows with x64 MinGW-w64 GCC and GNU ar on PATH, run `build.cmd`. This runs the C tests and creates `build\EvoBench.exe` plus a separate Windows static library in `native\build\libevocore.a`. No administrator privileges, network services or additional runtimes are required by the utility. See [verification and build notes](docs/testing.md) for the portable build and test coverage. [Windows CI](https://github.com/Pratik-Dagwale/nbt-evo-id4/actions) builds against Windows headers, tests the GUI and saves a separate native artifact.
 
 Independent project. BMW and Google do not endorse this utility. No BMW firmware, Google emulator, third-party head-unit software or access credentials are included.

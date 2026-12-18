@@ -13,6 +13,10 @@ Send only details you already know or can check on your disconnected phone.
 
 Keep VINs, serial numbers, account details, diagnostic logs, firmware and activation information out of public issues. Never share passwords or one-time codes. No coding software, root access, USB debugging, adapter changes or vehicle connection is needed from the owner.
 
+## Factory display and calls
+
+The [display tests](../native/bench.md) feed synthetic state changes to the receiver library. They cannot verify what a real camera or warning will do. Keep the factory Bluetooth pairing unchanged. Even when a USB port plays music, its ability to hand a phone to a projection receiver remains unproven.
+
 ## Before a live test
 
 1. An integrator needs an authorised development environment, compatible QNX toolchain and supported access to the relevant USB, display, audio and iDrive interfaces.

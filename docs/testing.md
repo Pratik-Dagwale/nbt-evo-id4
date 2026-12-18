@@ -4,6 +4,7 @@
 
 | Check | Coverage |
 | --- | --- |
+| [Portable receiver core](../native/README.md) | USB setup, version handling, display guard and geometry on Windows and Linux. A separate Linux job exercises in-memory TLS and the QNX test driver. |
 | `tests/evidence.c` | 47 labels including the example EVO build, confusing I/1/L suffixes, mixed evidence, unsupported and missing labels. Synthetic ELF, ZIP and PE files, truncated headers and malformed offsets. 12,000 deterministic random binary and text pairs. |
 | `tests/bench.c` | USB accessory, audio-only and other devices. Malformed device lists. SDK paths, quoting, buffer capacity, rotary and touch selection. All 1,080 combinations of recognised unit, file, USB and process status in the report generator. |
 | `tests/releases.c` | All four release sizes, SHA-256 matching, same-size changes, Windows BCrypt streaming and a synthetic file with a known digest. |

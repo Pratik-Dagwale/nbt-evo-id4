@@ -1,8 +1,8 @@
 # Wired Android Auto receiver for NBT Evo ID4
 
-**First milestone — USB and version negotiation.** This directory contains original C99 library code intended for a native receiver. A host must supply authorised USB handles and attachment events. There is no runnable head-unit application, firmware update or ENET component. No external MMI is used.
+**In development. No installation or car-side test is available.** This C99 library aims to support wired projection without an external box. Its demonstration path exchanges USB and protocol messages with test code and completes real mutual TLS with a temporary local identity. The phone, QNX and BMW interfaces remain unverified. No BMW credentials, Android Auto credentials or firmware are included.
 
-The previous Windows program is not involved. The current library ends at the Android Auto version response. A successful response says nothing about authentication, native video, control input or sound. No phone or BMW has been used to validate this build.
+The [bench guide](bench.md) separates the wired path from display ownership, explains the limited protocol subset and lists hardware work still required. Neither a successful version exchange nor a successful test handshake enables projection.
 
 ## Implemented path
 
@@ -10,6 +10,9 @@ The previous Windows program is not involved. The current library ends at the An
 | --- | --- |
 | [aoa.c](aoa.c) | Android Open Accessory (AOA) protocol 1 or 2 detection, indexed Android Auto dispatch strings and a single switch request on an explicitly selected phone. |
 | [wired.c](wired.c) | Check re-enumeration on the same physical USB port with a fresh attachment identity, parse the active configuration, send a 1.6 version request, accumulate split reads and validate the phone response. |
+| [tls/handshake.c](tls/handshake.c) and [tls/client.c](tls/client.c) | Frame a bounded control channel exchange after version 1.6 and verify the two TLS endpoints on an isolated OpenSSL 3 test bench. |
+| [presentation.c](presentation.c) | Reject unsafe or stale display evidence, revoke queued work and ask the host to give back display, input and sound. |
+| [viewport.c](viewport.c) | Validate agreed video padding and calculate aspect-preserving rectangles for a confirmed drawing area. |
 | [qnx/usb_io.c](qnx/usb_io.c) | Candidate QNX 6.5 USB DDK adapter for already-open endpoints. Uses synchronous requests, bounded timeouts, driver-owned communications memory and status checks. No driver takeover. |
 | [qnx/receiver.c](qnx/receiver.c) | Tie an authorised QNX binding to the wired session, enforce endpoint agreement and buffer sizes, use a monotonic clock and retire each binding after one operation. |
 
@@ -27,11 +30,13 @@ Only an authorised, isolated development bench is in scope. No program in this d
 
 ## Tests and build limits
 
-From the repository root on a POSIX development system with Make and GCC or Clang, run
+On Windows 11 with x64 MinGW-w64 GCC and GNU ar, run `native\check.cmd` from the repo root to create `native\build\libevocore.a` and run four portable tests. That library targets Windows and omits QNX and OpenSSL. A successful check makes no changes to the phone or car.
+
+On a POSIX system use Make and GCC or Clang. The separate `tls-test` target requires the OpenSSL 3 command line, headers and libraries. It creates short-lived test identities in a private temporary directory and deletes the directory on exit. The ARM check needs Clang and readelf.
 
 ```sh
-make -C native test
-make -C native test CC=clang OUT=build/sanitized CFLAGS="-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined"
+make -C native test tls-test
+make -C native test tls-test CC=clang OUT=build/sanitized CFLAGS="-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined"
 make -C native arm-check
 ```
 
@@ -45,7 +50,7 @@ The separate `make -C native qnx-lib` target is intended for a licensed QNX deve
 
 - Confirm the actual hardware revision, QNX SDK and USB stack against a matching, independently recoverable ID4 unit. Establish a supported platform integration path. There is no demonstrated native plug-in mechanism for this firmware here.
 - Validate actual USB ownership, phone enumeration and clean device release on an isolated bench. Confirm the version exchange with an authorised phone before continuing.
-- Implement the authenticated Android Auto session using authorised credentials and normal certificate validation, followed by service discovery and media negotiation. No keys or certificates are bundled.
+- Establish a supported Android Auto trust and identity policy, authorised credentials, a compatible target TLS build and actual authentication. Implement service discovery and media negotiation. Test identities cannot be used with a phone.
 - Integrate the ID4 video decoder, display ownership, iDrive controls, microphone, audio mixing, call routing and priority for factory warnings and camera views. Validate factory behaviour, disconnects, sleep and recovery before any vehicle test.
 
 ## Evidence and engineering assumptions

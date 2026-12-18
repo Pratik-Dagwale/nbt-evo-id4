@@ -10,3 +10,10 @@ __pycache__/
 *.txt.tmp
 .vs/
 build/
+
+# Temporary bench identities must never be committed.
+*.pem
+*.key
+*.csr
+*.p12
+*.pfx

@@ -6,6 +6,7 @@ where gcc.exe >nul 2>nul || (
   exit /b 1
 )
 if not exist build mkdir build
+call native\check.cmd || exit /b 1
 for %%T in (evidence bench releases) do (
   gcc.exe -std=c11 -Os -Wall -Wextra -Werror tests\%%T.c -o build\%%T.exe -lbcrypt || exit /b 1
   build\%%T.exe || exit /b 1
