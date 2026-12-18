@@ -6,7 +6,15 @@
 
 The goal is wired Android Auto on stock NBT Evo ID4 without an MMI box. The [native receiver](native/README.md) now handles an encrypted video-only session on an isolated test bench. A generated 720p H.264 frame travels through service discovery, channel setup, reassembly and delivery. FFmpeg compares the image before and after transport. [See the test and its limits](native/bench.md#encrypted-video-test).
 
-A successful version check on a phone establishes only the first protocol exchange. The encrypted tests use separate test identities. Real phone authentication, direct USB accessory operation on the head unit, BMW integration and end-to-end projection remain unverified. The Windows downloads below are unchanged by this source update.
+A successful version check on a phone establishes only the first protocol exchange. The encrypted tests use separate test identities. Real phone authentication, direct USB accessory operation on the head unit, BMW integration and end-to-end projection remain unverified.
+
+## Live phone projection on Windows
+
+[**EvoLive.exe**](https://github.com/Pratik-Dagwale/nbt-evo-id4/raw/main/dist/EvoLive.exe) · [Setup and test instructions](docs/live.md) · [SHA-256](dist/SHA256SUMS.txt)
+
+EvoLive is a standalone Windows x64 launcher. It uses a USB data cable and the Android Auto developer server to show a real phone's Android Auto interface on a laptop. Install Google's **Android Auto Desktop Head Unit Emulator** and **Android SDK Platform-Tools** separately. The existing EvoBench installer remains unchanged. There is no need to repeat a successful EV1 test.
+
+Google's desktop emulator acts as the receiver for this test. The candidate wide profile requests 1280 × 480 visible pixels and right-hand drive. Use **1** and **2** to try rotary navigation, then **Alt+Q** to exit. The EV2 line records your observations and cleanup status. Keep the BMW disconnected, use only a trusted computer, and stop on security warnings. These unsigned programs have no BMW installer.
 
 ## Windows tools 1.1
 
@@ -49,7 +57,9 @@ EvoBench helps identify a BMW head unit, checks a file header and runs an Androi
 
 Complete setup while parked. The QR codes lead to the [My BMW international Play Store listing](https://play.google.com/store/apps/details?id=de.bmw.connected.mobile20.row) and [BimmerGestalt AAIdrive](https://play.google.com/store/apps/details?id=me.hufman.androidautoidrive). Availability varies by market, phone, software and BMW service entitlement. See [AAIdrive requirements](https://github.com/BimmerGestalt/AAIdrive#install) and [connection tips](https://bimmergestalt.github.io/AAIdrive/connection.html).
 
-## USB desktop test
+## Alternative USB accessory test in EvoBench
+
+Use [EvoLive](docs/live.md) if USB debugging is already set up. The older EvoBench test below uses direct USB accessory mode. Keep the two tests separate.
 
 1. Follow [Google's DHU setup guide](https://developer.android.com/training/cars/testing/dhu) for the test phone, including Android Auto developer mode, and update Android Auto. In Android Studio open **SDK Manager → SDK Tools** and install **Android Auto Desktop Head Unit Emulator** 2.x. Leave its USB libraries in place.
 2. Connect only the intended unlocked phone to the **PC** with a data cable. No vehicle cable is needed. Choose **USB test → Refresh USB**. A Google USB vendor ID is only a hint. Many phones become identifiable only after the DHU starts accessory mode. Windows may require WinUSB. Consult Google's documentation if the connection fails.

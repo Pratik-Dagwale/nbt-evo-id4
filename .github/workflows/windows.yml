@@ -92,12 +92,16 @@ jobs:
       - name: Verify checksums of published Windows downloads
         run: |
           $expected = @('EvoBench.exe', 'EvoPhoneCheck.exe', 'EvoBenchSetup.exe')
-          if (Test-Path -LiteralPath './dist/EvoLive.exe') { $expected += 'EvoLive.exe' }
+          $expected += 'EvoLive.exe'
           $manifest = @(Get-Content -LiteralPath '.\dist\SHA256SUMS.txt')
           if ($manifest.Count -ne $expected.Count) { throw 'Unexpected manifest length.' }
           foreach ($file in $expected) {
             $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path 'dist' $file)).Hash.ToLowerInvariant()
             if ($manifest -cnotcontains "$digest  $file") { throw "Checksum mismatch for $file" }
+          }
+          $cancel = 'no' | & .\dist\EvoLive.exe
+          if ($LASTEXITCODE -ne 0 -or ($cancel -join ' ') -notmatch 'Cancelled') {
+            throw 'Published EvoLive did not cancel safely.'
           }
           Write-Host 'All published Windows checksums passed.'
 

@@ -12,14 +12,14 @@ A successful EV1 version reply is enough to move on from the version check. You 
 ## Prepare once
 
 1. In Android Studio, open **SDK Manager → SDK Tools**. Install Google's **Android Auto Desktop Head Unit Emulator** 2.x and **Android SDK Platform-Tools**. Keep the other SDK files in place. EvoLive expects the standard local folder under `%LOCALAPPDATA%\Android\Sdk`. Neither Google program ships with this project.
-2. Use the standalone **EvoLive.exe** for x64 Windows. The existing EvoBench 1.1 installer is unchanged and does not contain it. Verify its entire SHA-256 against the [published manifest](../dist/SHA256SUMS.txt) before running. Use PowerShell in the download folder.
+2. Use the standalone [**EvoLive.exe**](https://github.com/Pratik-Dagwale/nbt-evo-id4/raw/main/dist/EvoLive.exe) for x64 Windows. The existing EvoBench 1.1 installer is unchanged and does not contain it. Verify its entire SHA-256 against the [published manifest](../dist/SHA256SUMS.txt) before running. Use PowerShell in the download folder.
 
    ```powershell
    Get-FileHash .\EvoLive.exe -Algorithm SHA256
    ```
 
    The executable is unsigned. Stop if the file is missing from the manifest, the hash differs or Windows blocks it. A matching hash checks file integrity only.
-3. Close other phone tools and desktop receivers. Keep the phone unlocked. On your own trusted computer enable USB debugging temporarily on the phone, connect just that phone with a USB data cable and approve only this computer's prompt. Follow [Google's ADB guide](https://developer.android.com/tools/adb#Enabling) if needed. Use the same Android Auto developer settings as for EV1. In Android Auto settings open **⋮ → Start head unit server**. For a first connection, Google may require **Previously connected cars → Add new cars to Android Auto**.
+3. Close other phone tools and desktop receivers. Keep the phone unlocked. Temporarily enable USB debugging on the phone, connect it to your trusted computer with a USB data cable and approve only that computer’s prompt. Follow [Google's ADB guide](https://developer.android.com/tools/adb#Enabling) if needed. Use the same Android Auto developer settings as for EV1. In Android Auto settings open **⋮ → Start head unit server**. For a first connection, Google may require **Previously connected cars → Add new cars to Android Auto**.
 
 ## Run once
 
