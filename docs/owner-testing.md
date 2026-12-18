@@ -19,13 +19,13 @@ The separate [EvoPhoneCheck instructions](phone-check.txt) explain how to ask a 
 
 ### After a successful reply
 
-A plain protocol 1.7 reply with status zero and no extension is accepted by the receiver. A successful cleanup means the forwarding command reported removal. It does not change the phone settings. Stop the phone server, disconnect USB and restore debugging settings. There is no need to repeat the test or send any more phone information. The [encrypted video test](../native/bench.md#encrypted-video-test) uses separate temporary identities. It cannot authenticate a real phone or authorise a vehicle installation.
+A plain protocol 1.7 reply with status zero and no extension is accepted by the receiver. A successful cleanup means the forwarding command reported removal. It does not change the phone settings. Stop the phone server, disconnect USB and restore debugging settings. There is no need to repeat EV1. The next optional step is the [EV2 live desktop test](live.md), using Google’s receiver on the same laptop. Report only the EV2 line. The [encrypted video test](../native/bench.md#encrypted-video-test) uses separate temporary identities. It cannot authenticate a real phone or authorise a vehicle installation.
 
 ## Factory display and calls
 
 The [display tests](../native/bench.md) feed synthetic state changes to the receiver library. They cannot verify what a real camera or warning will do. Keep the factory Bluetooth pairing unchanged. Even when a USB port plays music, its ability to hand a phone to a projection receiver remains unproven.
 
-## Before a live test
+## Before any vehicle test
 
 1. An integrator needs an authorised development environment, compatible QNX toolchain and supported access to the relevant USB, display, audio and iDrive interfaces.
 2. Use an independent, recoverable bench with matching ID4 hardware and software. Validate the recovery procedure and factory behaviour before exercising any receiver code. BMW [SI B65 13 16](https://static.nhtsa.gov/odi/tsbs/2016/MC-10146964-9999.pdf) warns that moving an Evo unit between vehicles can trigger component protection. Do not swap the car's unit as an experiment.

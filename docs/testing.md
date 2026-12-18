@@ -12,6 +12,10 @@
 | `tools/qr.py --check` | Regenerates both Google Play codes and decodes them using ZBar at two sizes. |
 | `tests/window.ps1` | With the Windows workflow, check the three pages and USB refresh, then ask each process to close cleanly. |
 
+## EvoLive on Windows
+
+Run `native\live\build.cmd test` for a separate launcher build using substitute ADB and DHU executables. The 22 cases check exact consent, refusals, missing tools, command arguments, the display profile, process errors, a hung child, owner observations and cleanup. CI exercises only cancellation on the production launcher. The [live desktop test](live.md) requires a physical phone and Google's own SDK tools.
+
 ## Windows 1.1 setup and phone client
 
 GitHub Actions builds with MinGW-w64 and packages with Inno Setup 6. The installer test uses a fresh temporary directory, verifies four installed files, current-user registration, Start menu shortcuts and uninstallation on Windows Server 2025. It cannot validate a physical Windows 11 machine.

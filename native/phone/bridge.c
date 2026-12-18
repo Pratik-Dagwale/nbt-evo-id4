@@ -5,6 +5,7 @@
 #endif
 #include <windows.h>
 #include <shlobj.h>
+#include "local.h"
 #include <wchar.h>
 
 static int attempted, registered;
@@ -35,28 +36,6 @@ static int locate(void)
     return 1;
 }
 
-/* Require the standard local path and reject redirected components.
- * The user must install the SDK from Google. This is no signature check. */
-static int local_file(void)
-{
-    wchar_t root[] = {executable[0], L':', L'\\', 0};
-    wchar_t *p;
-    if (executable[1] != L':' || executable[2] != L'\\' ||
-        GetDriveTypeW(root) != DRIVE_FIXED) return 0;
-    for (p = executable + 3; ; ++p) {
-        DWORD attr;
-        wchar_t end = *p;
-        if (end && end != L'\\') continue;
-        *p = 0;
-        attr = GetFileAttributesW(executable);
-        *p = end;
-        if (attr == INVALID_FILE_ATTRIBUTES || (attr & FILE_ATTRIBUTE_REPARSE_POINT))
-            return 0;
-        if (!end) return !(attr & FILE_ATTRIBUTE_DIRECTORY);
-        if (!(attr & FILE_ATTRIBUTE_DIRECTORY)) return 0;
-    }
-}
-
 static int default_server(void)
 {
     static const wchar_t *const vars[] = {
@@ -85,7 +64,7 @@ static ev_bridge_result invoke(int remove)
 #ifndef EV_PHONE_TEST_BRIDGE
     wchar_t folder[MAX_PATH];
 #endif
-    if (!local_file()) return EV_BRIDGE_MISSING;
+    if (!ev_local_file(executable)) return EV_BRIDGE_MISSING;
     if (!default_server()) return EV_BRIDGE_FAILED;
 #ifndef EV_PHONE_TEST_BRIDGE
     wcscpy(folder, executable);

@@ -70,16 +70,36 @@ jobs:
             throw 'The production phone client did not cancel safely.'
           }
 
+      - name: Exercise live desktop launcher using only local test doubles
+        run: |
+          & .\native\live\build.cmd test
+          if ($LASTEXITCODE -ne 0) { throw 'EvoLive tests failed.' }
+          $cancel = "no" | & .\build\EvoLive.exe
+          if ($LASTEXITCODE -ne 0 -or ($cancel -join ' ') -notmatch 'Cancelled') {
+            throw 'The production live launcher did not cancel safely.'
+          }
+          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath '.\build\EvoLive.exe').Hash.ToLowerInvariant()
+          "$hash  EvoLive.exe" | Set-Content -Encoding ascii -LiteralPath '.\build\SHA256SUMS.txt'
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: EvoLive-Windows-x64
+          if-no-files-found: error
+          path: |
+            build/EvoLive.exe
+            build/SHA256SUMS.txt
+
       - name: Verify checksums of published Windows downloads
         run: |
           $expected = @('EvoBench.exe', 'EvoPhoneCheck.exe', 'EvoBenchSetup.exe')
+          if (Test-Path -LiteralPath './dist/EvoLive.exe') { $expected += 'EvoLive.exe' }
           $manifest = @(Get-Content -LiteralPath '.\dist\SHA256SUMS.txt')
           if ($manifest.Count -ne $expected.Count) { throw 'Unexpected manifest length.' }
           foreach ($file in $expected) {
             $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path 'dist' $file)).Hash.ToLowerInvariant()
             if ($manifest -cnotcontains "$digest  $file") { throw "Checksum mismatch for $file" }
           }
-          Write-Host 'All three published Windows checksums passed.'
+          Write-Host 'All published Windows checksums passed.'
 
       - name: Compile the Windows GUI
         run: |
