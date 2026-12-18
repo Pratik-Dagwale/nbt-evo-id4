@@ -19,7 +19,7 @@ The separate [EvoPhoneCheck instructions](phone-check.txt) explain how to ask a 
 
 ### After a successful reply
 
-A plain protocol 1.7 reply with status zero and no extension is accepted by the receiver. A successful cleanup means the forwarding command reported removal. It does not change the phone settings. Stop the phone server, disconnect USB and restore debugging settings. There is no need to repeat EV1. The next optional step is the [EV2 live desktop test](live.md), using Google’s receiver on the same laptop. Report only the EV2 line. The [encrypted video test](../native/bench.md#encrypted-video-test) uses separate temporary identities. It cannot authenticate a real phone or authorise a vehicle installation.
+A plain protocol 1.7 reply with status zero and no extension is accepted by the receiver. A successful cleanup means the forwarding command reported removal. It does not change the phone settings. Stop the phone server, disconnect USB and restore debugging settings. There is no need to repeat EV1. For a [live desktop test](live.md), start with BASIC, especially if the receiver previously closed on its own. Share only the EV3 result line. Keep all console output private. The [encrypted video test](../native/bench.md#encrypted-video-test) uses separate temporary identities. It cannot authenticate a real phone or authorise a vehicle installation.
 
 ## Factory display and calls
 

@@ -14,7 +14,7 @@ A successful version check on a phone establishes only the first protocol exchan
 
 EvoLive is a standalone Windows x64 launcher. It uses a USB data cable and the Android Auto developer server to show a real phone's Android Auto interface on a laptop. Install Google's **Android Auto Desktop Head Unit Emulator** and **Android SDK Platform-Tools** separately. The existing EvoBench installer remains unchanged. There is no need to repeat a successful EV1 test.
 
-Google's desktop emulator acts as the receiver for this test. The candidate wide profile requests 1280 × 480 visible pixels and right-hand drive. Use **1** and **2** to try rotary navigation, then **Alt+Q** to exit. The EV2 line records your observations and cleanup status. Keep the BMW disconnected, use only a trusted computer, and stop on security warnings. These unsigned programs have no BMW installer.
+**If the receiver opened and closed on its own**, download EvoLive 1.1 and type **BASIC**. It launches Google’s desktop receiver with no arguments, keeps the console open and asks what you saw. Send only the EV3 line. The original **LIVE** option still requests a wide profile and rotary input. Keep the BMW disconnected and stop on security warnings.
 
 ## Windows tools 1.1
 

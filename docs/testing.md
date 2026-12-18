@@ -14,7 +14,7 @@
 
 ## EvoLive on Windows
 
-Run `native\live\build.cmd test` for a separate launcher build using substitute ADB and DHU executables. The 22 cases check exact consent, refusals, missing tools, command arguments, the display profile, process errors, a hung child, owner observations and cleanup. CI exercises only cancellation on the production launcher. The [live desktop test](live.md) requires a physical phone and Google's own SDK tools.
+Run `native\live\build.cmd test` for a separate launcher build using substitute ADB and DHU executables. Windows tests check consent, refusals, missing tools, command arguments, the display profile, process errors, a hung child, owner observations and cleanup. BASIC tests verify that the child shares the console, receives no arguments and can run without a profile directory. They include an automatic close with exit code zero and no dashboard, nonzero exits, interrupted sessions, unknown answers and private text exclusion from the result. BASIC returns process code 2 for an unconfirmed or interrupted display after a zero receiver exit, and 1 on operational failure. A normal user-confirmed session returns 0. Cancelling at the initial prompt also returns 0 without starting a session. CI exercises only cancellation on the production launcher. The [live desktop test](live.md) requires a physical phone and Google's own SDK tools.
 
 ## Windows 1.1 setup and phone client
 

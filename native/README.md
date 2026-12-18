@@ -22,7 +22,7 @@ The [bench guide](bench.md) separates the wired path from display ownership, exp
 | [qnx/video.c](qnx/video.c) | Keep a single authorised bulk binding through version, TLS, discovery and video on the development bench. Check the device and pipes around every transfer and delivery. |
 | [codec/avc.c](codec/avc.c) | Optional FFmpeg software decoder for a narrow 720p H.264 stream. Check for a current output grant before decode and again before submission. |
 | [output.c](output.c) | Check I420 or NV12 plane bounds, stride, grant, frame age and crop before calling a synchronous host consumer. |
-| [live/main.c](live/main.c) | Separate Windows launcher for the [EV2 test](../docs/live.md). Google’s Desktop Head Unit handles the complete phone protocol. No native decoder or car access is involved. |
+| [live/main.c](live/main.c) | Separate Windows launcher for the [EV3 and EV2 tests](../docs/live.md). Google’s Desktop Head Unit handles the complete phone protocol. No native decoder or car access is involved. |
 
 ## Contract with the future platform host
 

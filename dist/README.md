@@ -4,11 +4,11 @@
 > **Use at your own risk. Keep ENET disconnected.**
 > These are unsigned Windows programs. No BMW head unit is supported for installation. Never load these files onto an NBT or NBT Evo. Incompatible changes could disable the display, reversing camera or other functions and require professional recovery.
 
-## EvoLive standalone
+## EvoLive 1.1 standalone
 
-[**EvoLive.exe**](https://github.com/Pratik-Dagwale/nbt-evo-id4/raw/main/dist/EvoLive.exe) starts a live Android Auto desktop test using an unlocked Android phone and Google's separately installed SDK tools over USB. Follow the [EV2 instructions](../docs/live.md). Verify `Get-FileHash .\EvoLive.exe -Algorithm SHA256` against [SHA256SUMS.txt](SHA256SUMS.txt). Stop on a mismatch or a Windows security warning. The application runs without installation. Delete the executable to remove it.
+[**EvoLive.exe**](https://github.com/Pratik-Dagwale/nbt-evo-id4/raw/main/dist/EvoLive.exe) starts a live Android Auto desktop test using an unlocked Android phone and Google's separately installed SDK tools over USB. For a receiver window that closed unexpectedly, follow the [BASIC instructions](../docs/live.md) and share only the EV3 line. Verify `Get-FileHash .\EvoLive.exe -Algorithm SHA256` against [SHA256SUMS.txt](SHA256SUMS.txt). Stop on a mismatch or a Windows security warning. The application runs without installation. Delete the executable to remove it.
 
-This file came from the [Windows build and launcher tests](https://github.com/Pratik-Dagwale/nbt-evo-id4/actions/runs/50328410065) for [source e691bcb](https://github.com/Pratik-Dagwale/nbt-evo-id4/commit/e691bcb52b69df514d77df3907e45973a4b21fc3). Windows Server 2025 ran the launcher with substitute SDK tools and tested cancellation on the production executable. Real phone projection requires a separate owner test.
+This file came from the [Windows build and launcher tests](https://github.com/Pratik-Dagwale/nbt-evo-id4/actions/runs/50338374516) for [source a742767](https://github.com/Pratik-Dagwale/nbt-evo-id4/commit/a7427673ff7d546cd0d60af6273b908c8bcff155). Windows Server 2025 ran the launcher with substitute SDK tools and tested cancellation on the production executable. Real phone projection requires a separate owner test.
 
 ## EvoBench 1.1
 
