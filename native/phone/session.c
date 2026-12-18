@@ -1,12 +1,15 @@
 /* This client shares the receiver's version encoder and parser. Its socket
  * is a separate transport. It never creates a fake USB attachment. */
-#ifndef _WIN32
+#ifdef _WIN32
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0A00
+#endif
+#else
 #define _POSIX_C_SOURCE 200809L
 #endif
 #include "session.h"
 
 #ifdef _WIN32
-#define _WIN32_WINNT 0x0A00
 #include <winsock2.h>
 #include <windows.h>
 typedef SOCKET endpoint;
