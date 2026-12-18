@@ -1,6 +1,6 @@
 # Wired receiver bench guide
 
-Everything below runs off the car. The USB calls use memory fixtures. Only the TLS endpoints use a real cryptographic library. Nothing here makes a physical display or Bluetooth connection. The Windows program does not load these components.
+Everything below runs off the car. This guide describes the in-memory test. See the [separate optional Windows phone check](../docs/phone-check.txt) for a real protocol query. The USB calls use memory fixtures. Only the TLS endpoints use a real cryptographic library. Nothing here makes a physical display or Bluetooth connection. The Windows program does not load these components.
 
 ## What a successful exchange means
 
@@ -11,9 +11,11 @@ Run `make -C native test tls-test` on a POSIX build machine with OpenSSL 3 devel
 3. Exchange unencrypted control frames on channel zero with flags 0x03, a two-byte big-endian length and the two-byte handshake message ID 0x0003. OpenSSL processes the enclosed TLS bytes. Partial reads are accumulated. A partial write, an extra message in the same read or a change of device ends the attempt.
 4. Verify both ends finished, clear the frame workspace, close the wired session and destroy the TLS client. There is no Android Auto authentication-complete message, service discovery, pairing or media flow.
 
-The experiment accepts a plain 1.6 response without extensions and uses TLS 1.2 with a dedicated test authority. It limits frames to 16 KiB including the header, 64 inbound messages, 256 KiB of peer TLS data and five seconds measured from the version response. These are local test limits. DNS identity checking and the chosen TLS profile are bench assumptions. They do not establish the Google or phone trust requirements. The QNX wrapper retires its USB binding after the version response. It cannot start this host-only test on a vehicle.
+The experiment offers 1.6 and accepts plain 1.6 or 1.7 responses without extensions and uses TLS 1.2 with a dedicated test authority. It limits frames to 16 KiB including the header, 64 inbound messages, 256 KiB of peer TLS data and five seconds measured from the version response. These are local test limits. DNS identity checking and the chosen TLS profile are bench assumptions. They do not establish the Google or phone trust requirements. The QNX wrapper retires its USB binding after the version response. It cannot start this host-only test on a vehicle.
 
-The 18 integration cases include whole and byte-split exchanges, disconnects, malformed framing, refusal of an unknown issuer, a missed deadline and invalid order. Additional [client tests](tls/tests/client_test.c) cover incorrect names, one-way handshakes and invalid keys. Test material is generated for each run. Never add real certificates, private keys or captured phone data here.
+The 22 integration cases include whole and byte-split exchanges, disconnects, malformed framing, refusal of an unknown issuer, a missed deadline and invalid order. Additional [client tests](tls/tests/client_test.c) cover incorrect names, one-way handshakes and invalid keys. Test material is generated for each run. Never add real certificates, private keys or captured phone data here.
+
+[Community tests on other hardware](https://github.com/Sq00ky/Supra-iDrive6-Android-Auto/blob/main/milestone-7/readme.md) report 1.7 replies to a 1.6 offer. The app version cannot predict a specific wire reply. Unknown extensions stop the experiment before TLS.
 
 See the community [framing reference](https://github.com/JanRi3D/OpenAuto/blob/main/docs/protocol-reference.md), [handshake notes](https://github.com/mrmees/open-android-auto/blob/main/docs/interactions/02-version-ssl-auth.md) and OpenSSL documentation for [peer verification](https://docs.openssl.org/3.0/man3/SSL_CTX_set_verify/) and [name checks](https://docs.openssl.org/3.0/man3/SSL_set1_host/). Community reports cannot establish device compatibility.
 

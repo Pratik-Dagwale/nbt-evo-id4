@@ -1,5 +1,17 @@
 #include "../src/bench.h"
 #include <assert.h>
+
+/* The Linux portable build uses Windows-size wchar_t. */
+static int contains(const wchar_t *text,const wchar_t *part) {
+    if (!part || !*part) return 0;
+    for (; *text; ++text) {
+        size_t i=0;
+        while (part[i] && text[i]==part[i]) ++i;
+        if (!part[i]) return 1;
+    }
+    return 0;
+}
+
 int main(void) {
     static const wchar_t path[]=L"C:\\Android SDK\\extras\\google\\auto\\desktop-head-unit.exe";
     wchar_t buffer[2048],folder[261];
@@ -32,11 +44,31 @@ int main(void) {
     TEST_USB(L"USB\\VID_18D1&PID_2D005\0",USB_NONE);
     TEST_USB(L"USB\\VID_1234&PID_2D00\0",USB_NONE);
     TEST_USB(L"USB\\VID_18D1&PID_2DOO\0",USB_NONE);
+    assert(contains(preflight(UNIT_D15252I,0,BIN_JAY),L"NBTevo_D15252I"));
+    assert(contains(preflight(UNIT_D15252I,1,BIN_JAY),L"Reject this original NBT release"));
+    assert(contains(preflight(UNIT_EVO,1,BIN_VALINET),L"excludes NBT Evo"));
+    assert(contains(preflight(UNIT_EVO,1,BIN_ELF_ARM),L"ARM alone"));
+    assert(contains(preflight(UNIT_EVO,1,BIN_ELF_X86),L"Reject this x86"));
+    assert(contains(preflight(UNIT_D15252I,1,BIN_UNVERIFIED),L"unopened"));
+    assert(contains(preflight(UNIT_CONFLICT,1,BIN_JAY),L"conflicting"));
+    assert(contains(preflight(UNIT_UNKNOWN,1,BIN_JAY),L"inconclusive"));
+    assert(contains(preflight(UNIT_NBT,1,BIN_VALINET),L"outside this Evo project"));
+    assert(contains(preflight(UNIT_OTHER,1,BIN_ELF_ARM),L"Neither"));
+    assert(contains(preflight(UNIT_EVO,2,BIN_ARCHIVE),L"Invalid"));
     for(int u=0;u<=UNIT_CONFLICT;++u)
         for(int b=0;b<=BIN_UNVERIFIED;++b)
             for(int i=0;i<=USB_ACCESSORY;++i)
                 for(int l=0;l<=LAB_ERROR;++l)
-                    assert(report(buffer,LEN(buffer),(Unit)u,1,(Binary)b,(USB)i,(Lab)l));
+                    for(int checked=0;checked<=1;++checked) {
+                        assert(report(buffer,LEN(buffer),(Unit)u,checked,(Binary)b,(USB)i,(Lab)l));
+                        assert(contains(buffer,L"Use at your own risk. Keep ENET disconnected."));
+                        assert(contains(buffer,L"Head unit installation blocked"));
+                        assert(contains(buffer,preflight((Unit)u,checked,(Binary)b)));
+                        assert(contains(buffer,L"no vehicle installer or tested rollback"));
+                        assert(contains(buffer,L"No file inspected")==!checked);
+                    }
+    assert(!report(NULL,1,UNIT_EVO,1,BIN_PE,USB_GOOGLE,LAB_DONE));
+    assert(!report(buffer,LEN(buffer),UNIT_EVO,-1,BIN_PE,USB_GOOGLE,LAB_DONE));
     assert(!report(buffer,20,UNIT_D15252I,0,BIN_UNKNOWN,USB_NONE,LAB_IDLE) && !buffer[0]);
     assert(!report(buffer,200,(Unit)-1,0,BIN_UNKNOWN,USB_NONE,LAB_IDLE));
     assert(LEN(usb_notes)==LEN(usb_names));

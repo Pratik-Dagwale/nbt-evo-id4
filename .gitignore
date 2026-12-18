@@ -5,6 +5,8 @@ __pycache__/
 *.pdb
 *.exe
 !dist/EvoBench.exe
+!dist/EvoBenchSetup.exe
+!dist/EvoPhoneCheck.exe
 !dist/
 *.zip
 *.txt.tmp

@@ -118,16 +118,25 @@ ev_result ev_parse_version(const uint8_t *p, size_t n, ev_version *out)
     return EV_OK;
 }
 
-static ev_result exchange(ev_wired *s, ev_bulk_fn bulk, void *ctx, uint8_t *buffer)
+void ev_version_request(uint8_t out[EV_VERSION_REQUEST_SIZE])
 {
     /* Channel, flags, payload size, VERSION_REQUEST, major 1, minor 6. */
-    uint8_t request[EV_VERSION_REQUEST_SIZE] = {0,3, 0,6, 0,1, 0,1, 0,6};
+    static const uint8_t offer[EV_VERSION_REQUEST_SIZE] = {0,3, 0,6, 0,1, 0,1, 0,6};
+    size_t i;
+    if (out)
+        for (i = 0; i < sizeof offer; ++i) out[i] = offer[i];
+}
+
+static ev_result exchange(ev_wired *s, ev_bulk_fn bulk, void *ctx, uint8_t *buffer)
+{
+    uint8_t request[EV_VERSION_REQUEST_SIZE];
     unsigned ms;
     size_t used = 0;
     int count;
     ev_result e = remaining(s, EV_ATTACH_MS, &ms);
     if (e != EV_OK) return e;
     s->since = s->last;
+    ev_version_request(request);
     count = bulk(ctx, s->pipes.bulk_out, request, sizeof(request), EV_EXCHANGE_MS);
     /* Never resend a partially delivered message. */
     if (count != EV_VERSION_REQUEST_SIZE) return EV_TRANSPORT;

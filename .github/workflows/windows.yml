@@ -60,6 +60,16 @@ jobs:
           & .\native\check.cmd
           if ($LASTEXITCODE -ne 0) { throw 'Native core build or tests failed.' }
 
+      - name: Check the phone client against a loopback peer and fake USB bridge
+        run: |
+          & .\native\phone\build.cmd test
+          if ($LASTEXITCODE -ne 0) { throw 'Phone client tests failed.' }
+          Copy-Item .\build\EvoPhoneCheck.exe .\EvoPhoneCheck.exe
+          $cancel = "no" | & .\EvoPhoneCheck.exe
+          if ($LASTEXITCODE -ne 0 -or ($cancel -join ' ') -notmatch 'Cancelled') {
+            throw 'The production phone client did not cancel safely.'
+          }
+
       - name: Compile the Windows GUI
         run: |
           & $env:CC -std=c11 -Wall -Wextra -Werror -Os -municode -mwindows src/main.c -o EvoBench.exe -lbcrypt -lgdi32 -lcomdlg32 -lcfgmgr32 -lshell32 -luser32 -lkernel32
@@ -109,10 +119,18 @@ jobs:
             Test-EvoBenchWindow '.\dist\EvoBench.exe'
           }
 
-      - name: Generate checksum for the tested Windows build
+      - name: Build and test the per-user installer
         run: |
-          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath '.\EvoBench.exe').Hash.ToLowerInvariant()
-          "$hash  EvoBench.exe" | Set-Content -Encoding ascii -LiteralPath '.\SHA256SUMS.txt'
+          & .\setup\build.ps1
+          & .\setup\test.ps1
+
+      - name: Checksum the three tested programs
+        run: |
+          $lines = foreach ($file in 'EvoBench.exe', 'EvoPhoneCheck.exe', 'EvoBenchSetup.exe') {
+            $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash.ToLowerInvariant()
+            "$hash  $file"
+          }
+          $lines | Set-Content -Encoding ascii -LiteralPath '.\SHA256SUMS.txt'
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -120,4 +138,6 @@ jobs:
           if-no-files-found: error
           path: |
             EvoBench.exe
+            EvoPhoneCheck.exe
+            EvoBenchSetup.exe
             SHA256SUMS.txt

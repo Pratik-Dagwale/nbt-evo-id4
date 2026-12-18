@@ -10,6 +10,7 @@ The [bench guide](bench.md) separates the wired path from display ownership, exp
 | --- | --- |
 | [aoa.c](aoa.c) | Android Open Accessory (AOA) protocol 1 or 2 detection, indexed Android Auto dispatch strings and a single switch request on an explicitly selected phone. |
 | [wired.c](wired.c) | Check re-enumeration on the same physical USB port with a fresh attachment identity, parse the active configuration, send a 1.6 version request, accumulate split reads and validate the phone response. |
+| [phone/session.c](phone/session.c) and [phone/bridge.c](phone/bridge.c) | Optional Windows program for one protocol version request using a USB-only ADB forward to the Android Auto developer server. It uses the same encoder and parser, with no access to the car. |
 | [tls/handshake.c](tls/handshake.c) and [tls/client.c](tls/client.c) | Frame a bounded control channel exchange after version 1.6 and verify the two TLS endpoints on an isolated OpenSSL 3 test bench. |
 | [presentation.c](presentation.c) | Reject unsafe or stale display evidence, revoke queued work and ask the host to give back display, input and sound. |
 | [viewport.c](viewport.c) | Validate agreed video padding and calculate aspect-preserving rectangles for a confirmed drawing area. |
@@ -18,7 +19,7 @@ The [bench guide](bench.md) separates the wired path from display ownership, exp
 
 ## Contract with the future platform host
 
-Only an authorised, isolated development bench is in scope. No program in this directory discovers devices, claims a car interface, disables another consumer, modifies the vehicle or provides a route to execute code on a stock unit.
+Only an authorised, isolated development bench is in scope for the native USB receiver. The separate [phone test](../docs/phone-check.txt) uses a developer connection and never creates an accessory attachment or a TLS session. No program in this directory discovers devices, claims a car interface, disables another consumer, modifies the vehicle or provides a route to execute code on a stock unit.
 
 - The host owns the USB stack, attachment tokens, explicit phone selection, permissions, hardware resources and cancellation. It must keep each handle valid during synchronous operations and ensure a change of device ends the session. A matching VID/PID or port alone is insufficient.
 - Start a fresh `ev_wired` with `ev_wired_init`. The `ev_qnx_begin` wrapper calls `ev_wired_begin` using an exclusive control pipe. The initial control transfers can temporarily change the selected phone's USB mode. A pre-existing accessory session is rejected. A successful switch invalidates the old handle. No retries occur.
@@ -40,7 +41,7 @@ make -C native test tls-test CC=clang OUT=build/sanitized CFLAGS="-O1 -g -fno-om
 make -C native arm-check
 ```
 
-The tests use memory fixtures. They cover truncated USB descriptors, duplicate endpoints, short writes, refused phone versions, changed or stale attachments, clock failure, late replies and all 65,536 possible length values and 65,536 status values. The QNX adapter test uses a deliberately isolated driver double. The synthetic constants and structures cannot be used as SDK definitions. No test accesses a physical phone or car.
+The native receiver tests use memory fixtures. The optional Linux target `make -C native phone-test` requires Python 3, binds only loopback port 5277 and uses a fake USB bridge. Close conflicting developer tools first. They cover truncated USB descriptors, duplicate endpoints, short writes, refused phone versions, changed or stale attachments, clock failure, late replies and all 65,536 possible length values and 65,536 status values. The QNX adapter test uses a deliberately isolated driver double. The synthetic constants and structures cannot be used as SDK definitions. No test accesses a physical phone or car.
 
 The ARM check requires Clang with an ARM backend and readelf. It compiles only the portable core into little-endian ARMv7 relocatable objects. These objects have no QNX binding. Windows CI also tests the portable core.
 

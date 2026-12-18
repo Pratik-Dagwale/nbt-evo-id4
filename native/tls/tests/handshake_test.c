@@ -9,7 +9,8 @@
 
 enum scenario {
     FULL, SPLIT, SHORT, DISCONNECT, TIMEOUT, CLOCK_ERROR,
-    CHANGED, DESELECT, PREMATURE, WRONG_VERSION, UNTRUSTED,
+    CHANGED, DESELECT, PREMATURE, MATCH_17, TOO_OLD, TOO_NEW,
+    EXTENDED_16, EXTENDED_17, UNTRUSTED,
     WRONG_CHANNEL, ENCRYPTED, WRONG_ID, EMPTY, OVERSIZE, TRAILING, TOO_MANY
 };
 
@@ -57,15 +58,25 @@ static int control(void *ctx, uint8_t type, uint8_t req, uint16_t value,
 
 static int version(void *ctx, uint8_t ep, uint8_t *p, uint16_t len, unsigned ms)
 {
+    const uint8_t offer[]={0,3,0,6,0,1,0,1,0,6};
     const uint8_t answer[]={0,3,0,8,0,2,0,1,0,6,0,0};
+    enum scenario mode=((test_session *)ctx)->mode;
     (void)ms;
     if (ep==3) {
-        assert(len==10 && p[5]==1);
+        assert(len==sizeof offer && !memcmp(p,offer,len));
         return len;
     }
     assert(ep==0x82 && len>=sizeof answer);
     memcpy(p,answer,sizeof answer);
-    if (((test_session *)ctx)->mode==WRONG_VERSION) p[9]=7;
+    if (mode==MATCH_17 || mode==EXTENDED_17) p[9]=7;
+    if (mode==TOO_OLD) p[9]=5;
+    if (mode==TOO_NEW) p[9]=8;
+    if (mode==EXTENDED_16 || mode==EXTENDED_17) {
+        assert(len>sizeof answer);
+        ++p[3];
+        p[sizeof answer]=0xa5;
+        return sizeof answer+1;
+    }
     return sizeof answer;
 }
 
@@ -168,7 +179,8 @@ static void verify(enum scenario mode, ev_result expected)
         assert(f.reads>=(mode==SPLIT?100u:2u));
     } else {
         assert(!SSL_is_init_finished(f.peer) && f.sent<=1);
-        if (mode==PREMATURE || mode==WRONG_VERSION) assert(!f.sent);
+        if (mode==PREMATURE || expected==EV_UNSUPPORTED ||
+            expected==EV_VERSION_EXTENSION) assert(!f.sent && !f.reads);
         if (mode==TOO_MANY) assert(f.reads==EV_TLS_MAX_FRAMES);
     }
     assert(ev_tls_exchange(&s,&f.d,transfer,&f,client,&work)==EV_ORDER);
@@ -187,7 +199,11 @@ int main(void)
     verify(CHANGED,EV_WRONG_DEVICE);
     verify(DESELECT,EV_UNSELECTED);
     verify(PREMATURE,EV_ORDER);
-    verify(WRONG_VERSION,EV_UNSUPPORTED);
+    verify(MATCH_17,EV_OK);
+    verify(TOO_OLD,EV_UNSUPPORTED);
+    verify(TOO_NEW,EV_UNSUPPORTED);
+    verify(EXTENDED_16,EV_VERSION_EXTENSION);
+    verify(EXTENDED_17,EV_VERSION_EXTENSION);
     verify(UNTRUSTED,EV_TLS_ERROR);
     verify(WRONG_CHANNEL,EV_FRAMING);
     verify(ENCRYPTED,EV_FRAMING);
@@ -196,6 +212,6 @@ int main(void)
     verify(OVERSIZE,EV_FRAMING);
     verify(TRAILING,EV_FRAMING);
     verify(TOO_MANY,EV_FRAMING);
-    puts("18 in-memory framed TLS scenarios passed. No Android Auto identities.");
+    puts("22 in-memory framed TLS scenarios passed. No Android Auto identities.");
     return 0;
 }

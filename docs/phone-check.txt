@@ -1,0 +1,101 @@
+EVOBENCH 1.1   /   OPTIONAL PHONE CHECK   /   WINDOWS 11 x64
+
+Use at your own risk. Keep ENET and the BMW disconnected throughout.
+Skip this if you are uncomfortable with developer options or USB debugging.
+The local EvoBench compatibility check works without a phone or these steps.
+
+WHAT THIS CHECK DOES
+
+EvoPhoneCheck asks the Android Auto developer server on one USB phone
+for a protocol version. It does not use a desktop emulator. It ends the
+conversation before authentication. A connection error or a quick
+disconnect on the phone is possible. The result cannot verify projection,
+the BMW USB port, accessory mode, camera operation or car compatibility.
+
+The client uses the Android SDK's adb.exe to request a temporary forward
+from the PC to phone port 5277. It uses the USB selector and refuses to
+replace an existing forward. It sends one 10-byte request and prints a
+short EV1 result. No phone files, serials, app lists or raw replies are
+saved by this tool. The Google SDK may start its own local ADB service
+and maintain its own keys or logs.
+
+BEFORE CONNECTING
+
+1. Use only your own trusted laptop. Leave Windows security protections
+   enabled. The programs are unsigned. If blocked, stop. Do not grant
+   administrator access or change drivers to make this work.
+
+2. Use Android Studio's SDK Manager to install Google's Android SDK
+   Platform-Tools in the default location. The program only looks for
+   %LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe
+   It checks the path, not the file signature. Do not use a third-party
+   ADB package. Close other phone tools and desktop head unit sessions.
+   Disconnect other phones. Do not run another tool on port 5277.
+
+3. On the phone, note your current settings so you can put them back.
+   In Android Auto settings, expand Version, then tap Version and
+   permission info ten times and confirm developer mode if needed.
+   Check Previously connected cars > Add new cars to Android Auto.
+   Google recommends enabling this option for the developer server.
+   Use the three-dot menu to select Start head unit server. Confirm
+   that the running notification appears. If unavailable, stop here
+   and follow AFTER THE TEST.
+
+4. USB debugging grants a computer substantial access to your phone.
+   Use it only for this optional test. If needed, tap Build number
+   seven times under Settings > About phone to enable Android developer
+   options. In Settings > System > Developer options, turn on USB
+   debugging. Leave wireless debugging off. Do not enable OEM unlocking.
+
+RUN ONCE
+
+5. Connect one unlocked phone to the laptop with a USB data cable.
+   Open EvoPhoneCheck from the Start menu. Press Enter to cancel or
+   type CHECK and press Enter to start. If the phone asks about USB
+   debugging, authorise only your own trusted computer and leave
+   Always allow unchecked. Decline any unexpected requests.
+
+6. Keep the window open and the cable connected until cleanup finishes.
+   If authorisation took too long, normal cleanup may still be needed.
+   Read the EV1 line. It is the only text needed to discuss the result.
+   Do not send phone screenshots, keys, serial numbers or ADB logs.
+
+AFTER THE TEST, EVEN IF IT FAILS
+
+7. Use the Android Auto menu to stop the head unit server. Disconnect
+   USB. Turn off USB debugging if you enabled it for this test. Restore
+   any changed Add new cars setting, quit Android Auto developer mode
+   and turn off Android developer options if previously off.
+
+8. CLEANUP=OK means the temporary forward was removed. CLEANUP=CHECK,
+   BRIDGE_UNCERTAIN or an interrupted test means removal is unconfirmed.
+   After disconnecting the phone, restart the laptop if unsure before
+   using ADB again. Never remove unrelated forwards. The tool does not
+   reset permissions. If you trusted the wrong computer, disconnect and
+   consider Revoke USB debugging authorisations in developer options.
+   This revokes other previously trusted computers as well.
+
+READING THE RESULT
+
+VERSION_REPLY    Plain 1.6 or 1.7 response. This is a protocol version.
+EXTENSION        Extra bytes were counted and discarded. Stop here.
+OTHER_VERSION    This response is outside the current test profile.
+REFUSED          The server reported a nonzero status.
+NO_REPLY         The server closed the connection or could not be reached.
+INVALID_FRAME    The reply was incomplete or unexpected.
+TIMEOUT          The five-second exchange budget expired.
+CLOCK_ERROR      Timing was unreliable.
+SDK_MISSING      Check the official default SDK location.
+FORWARD_FAILED   Check USB authorisation and whether another tool is active.
+BRIDGE_UNCERTAIN The forwarding command did not finish reliably.
+
+No result authorises vehicle installation. The app version shown in
+Android Auto settings and the protocol version above are separate.
+
+GOOGLE REFERENCES
+
+https://developer.android.com/training/cars/testing/dhu
+https://developer.android.com/training/cars/testing
+https://developer.android.com/studio/debug/dev-options
+https://developer.android.com/tools/adb
+https://developer.android.com/tools/releases/platform-tools

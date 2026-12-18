@@ -13,7 +13,7 @@ HEADERS = aoa.h wired.h presentation.h viewport.h qnx/usb_io.h qnx/receiver.h
 ARM_CC ?= clang
 ARM_FLAGS = --target=armv7-none-eabi -mfloat-abi=soft -ffreestanding -fno-builtin -Os $(WARN)
 
-.PHONY: test tls-test arm-check qnx-lib
+.PHONY: test tls-test phone-test arm-check qnx-lib
 test: $(OUT)/aoa_test $(OUT)/wired_test $(OUT)/presentation_test $(OUT)/viewport_test $(OUT)/usb_io_test
 	$(OUT)/aoa_test
 	$(OUT)/wired_test
@@ -21,6 +21,13 @@ test: $(OUT)/aoa_test $(OUT)/wired_test $(OUT)/presentation_test $(OUT)/viewport
 	$(OUT)/viewport_test
 	$(OUT)/usb_io_test
 	@echo 'QNX adapter logic passed with a test driver. No live USB access.'
+
+# Fixed loopback transport with a test double. Never run a real ADB client.
+phone-test: $(OUT)/phone_fixture
+	python3 phone/tests/check.py $(OUT)/phone_fixture
+
+$(OUT)/phone_fixture: phone/main.c phone/session.c phone/session.h phone/bridge.h phone/tests/bridge_double.c wired.c wired.h aoa.c aoa.h | $(OUT)
+	$(CC) $(COMMON) -DEV_PHONE_TEST_BRIDGE phone/main.c phone/session.c phone/tests/bridge_double.c wired.c aoa.c -o $@
 
 # Offline OpenSSL 3 tests only. Not part of the QNX archive.
 tls-test:

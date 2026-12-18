@@ -29,6 +29,38 @@ static const wchar_t *const binary_names[] = {
     L"File size matches a listed release but the hash could not be verified. Leave this file unopened."
 };
 
+/* This check can explain a stop, never authorise a vehicle installation.
+   Recompute after either input changes. Desktop results cannot override it. */
+static const wchar_t *preflight(Unit unit, int checked, Binary bin) {
+    if ((unsigned)unit>=LEN(unit_names) || (unsigned)bin>=LEN(binary_names) ||
+        (checked!=0 && checked!=1))
+        return L"Invalid check result. Recheck the software label and file.";
+    if (unit==UNIT_CONFLICT) return L"Resolve conflicting unit labels before assessing a package.";
+    if (unit==UNIT_UNKNOWN) return L"Check the exact software label. ID4 alone is inconclusive.";
+    if (unit==UNIT_OTHER) return L"Neither linked installer supports this head unit family.";
+    if (checked && bin==BIN_UNVERIFIED)
+        return L"File verification failed. Leave this package unopened.";
+    if (unit==UNIT_NBT)
+        return L"Original NBT is outside this Evo project. A label cannot verify its configuration.";
+    if (checked) {
+        switch (bin) {
+            case BIN_JAY: case BIN_VALINET:
+                return L"Reject this original NBT release. It excludes NBT Evo.";
+            case BIN_ELF_X86:
+                return L"Reject this x86 binary. It cannot run on NBT Evo.";
+            case BIN_ELF_ARM:
+                return L"ARM alone cannot verify the operating system or display interfaces.";
+            case BIN_PE: case BIN_ARCHIVE:
+                return L"The package contents and intended head unit are unverified.";
+            default:
+                return L"No verified Evo receiver was identified in this file.";
+        }
+    }
+    return unit==UNIT_D15252I ?
+        L"No verified receiver or tested rollback for NBTevo_D15252I." :
+        L"No verified receiver or tested rollback for this Evo build.";
+}
+
 typedef enum { USB_UNCHECKED, USB_FAILED, USB_NONE, USB_GOOGLE, USB_ACCESSORY } USB;
 static const wchar_t *const usb_names[] = {
     L"USB check pending", L"Windows could not list USB devices",
@@ -130,20 +162,24 @@ static USB detect_usb(const wchar_t *list, size_t capacity) {
 }
 
 static int report(wchar_t *out, size_t cap, Unit unit, int checked, Binary bin, USB usb, Lab lab) {
-    if (!cap || (unsigned)unit>=LEN(unit_names) || (unsigned)bin>=LEN(binary_names)
+    if (!out || !cap || (checked!=0 && checked!=1) ||
+        (unsigned)unit>=LEN(unit_names) || (unsigned)bin>=LEN(binary_names)
         || (unsigned)usb>=LEN(usb_names) || (unsigned)lab>=LEN(lab_names)) return 0;
     *out=0;
     const wchar_t *parts[]={
-        L"EvoBench 1.0   |   Windows USB test and head unit report\r\n\r\n",
-        L"Version label (manual input): ",unit_names[unit],L"\r\n",unit_reasons[unit],
-        L"\r\nLocal file: ", checked ? binary_names[bin] : L"No file inspected",
-        L"\r\nLast USB check: ",usb_names[usb],L"\r\nDesktop session: ",lab_names[lab],
+        L"EvoBench 1.1   |   Windows USB test and head unit report\r\n\r\n",
+        L"Use at your own risk. Keep ENET disconnected.\r\n",
+        L"Head unit installation blocked\r\n",preflight(unit,checked,bin),
+        L"\r\nThis tool provides no vehicle installer or tested rollback.\r\n\r\n",
+        L"Version label (manual input)\r\n",unit_names[unit],L"\r\n",unit_reasons[unit],
+        L"\r\n\r\nLocal file\r\n", checked ? binary_names[bin] : L"No file inspected",
+        L"\r\n\r\nLast USB check\r\n",usb_names[usb],L"\r\n\r\nDesktop session\r\n",lab_names[lab],
         L"\r\n\r\nNeither USB detection nor emulator state confirms Android Auto projection.\r\n",
         L"No vehicle connection, coding or firmware installation was attempted.\r\n",
         L"Stock NBT Evo ID4 needs a compatible receiver for full projection.\r\n",
         L"Confirm the unit, screen and audio path with the retrofit supplier.\r\n",
         L"Wireless Android Auto requires Bluetooth pairing and Wi-Fi.\r\n",
-        L"\r\nEvidence and limitations: https://github.com/Pratik-Dagwale/nbt-evo-id4\r\n"
+        L"\r\nEvidence and limitations\r\nhttps://github.com/Pratik-Dagwale/nbt-evo-id4\r\n"
     };
     for (size_t i=0;i<LEN(parts);++i)
         if (!add(out,cap,parts[i])) { *out=0; return 0; }

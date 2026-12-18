@@ -1,6 +1,6 @@
 # Owner testing for stock NBT Evo ID4
 
-**No in-car test is ready. Keep ENET disconnected.** The receiver is development source. The existing EvoBench executable is a separate PC utility. There is no installer, no approved car-side test and no tested recovery image. An ENET cable alone cannot guarantee recovery.
+**Use at your own risk. No in-car test is ready. Keep ENET disconnected.** The receiver is development source. The existing EvoBench executable is a separate PC utility. There is no installer, no approved car-side test and no tested recovery image. An ENET cable alone cannot guarantee recovery.
 
 ## What helps now
 
@@ -11,7 +11,11 @@ Send only details you already know or can check on your disconnected phone.
 - If already known, the factory screen size, original USB port used for music and whether the car has a factory microphone and reverse camera. No disassembly or new photos are necessary.
 - A navigation software label from the normal menu can identify the family. It does not establish the exact board revision or software interfaces. USB music playback confirms some data functionality only.
 
-Keep VINs, serial numbers, account details, diagnostic logs, firmware and activation information out of public issues. Never share passwords or one-time codes. No coding software, root access, USB debugging, adapter changes or vehicle connection is needed from the owner.
+Keep VINs, serial numbers, account details, diagnostic logs, firmware and activation information out of public issues. Never share passwords or one-time codes. The compatibility check requires no coding software, root access, USB debugging, adapter changes or vehicle connection.
+
+## Optional phone-only test
+
+The separate [EvoPhoneCheck instructions](phone-check.txt) explain how to ask a real Android Auto developer server for its protocol version. This is optional. It requires temporary USB debugging on a trusted laptop, which grants powerful access to the phone. Skip this if you have any doubts. The only useful result is the EV1 line. The test does not use the BMW or prove projection.
 
 ## Factory display and calls
 

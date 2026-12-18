@@ -12,4 +12,5 @@ for %%T in (evidence bench releases) do (
   build\%%T.exe || exit /b 1
 )
 gcc.exe -std=c11 -Os -Wall -Wextra -Werror -municode -mwindows src\main.c -o build\EvoBench.exe -lbcrypt -lgdi32 -lcomdlg32 -lcfgmgr32 -lshell32 -luser32 -lkernel32 || exit /b 1
-echo Build complete. The new program is in build\EvoBench.exe
+call native\phone\build.cmd || exit /b 1
+echo Built EvoBench.exe and EvoPhoneCheck.exe under build.

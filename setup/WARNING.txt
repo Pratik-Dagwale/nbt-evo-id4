@@ -1,0 +1,11 @@
+Use at your own risk
+
+EvoBench is experimental. This installer adds two tools to your Windows account. It cannot install Android Auto on a BMW, recover a head unit or verify that a reversing camera will work.
+
+Keep the ENET cable disconnected. Never copy these files to the car or use an original NBT installer on NBT Evo. Incompatible software can disable the display, camera, audio or other functions and may require professional repair.
+
+The local compatibility check inspects labels and files. A successful phone test cannot establish that a head unit is compatible.
+
+The optional phone developer test requires USB debugging. Authorise only a computer you own and trust. Read the phone test instructions first. Stop the phone's head unit server and turn off USB debugging after the test. Skip this test if unsure.
+
+Remove the Windows tools under Settings > Apps > Installed apps. Uninstalling the tools does not change phone settings or restore a vehicle.

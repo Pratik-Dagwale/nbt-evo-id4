@@ -57,12 +57,17 @@ static ev_result receive(exchange *x, uint8_t *p, size_t *size)
 static ev_result run(exchange *x, ev_tls_client *client, ev_tls_workspace *work)
 {
     uint8_t *tx = work->tx;
+    const ev_version *reply = &x->s->version;
     size_t input = 0, output = 0;
     unsigned frames = 0, ms;
     ev_result e = check(x, &ms);
     if (e != EV_OK) return e;
-    if (x->s->version.major != 1 || x->s->version.minor != 6 ||
-        x->s->version.status || x->s->version.extension_size) return EV_UNSUPPORTED;
+    /* A 1.6 offer can receive a 1.7 match. Keep the bench restricted to
+     * these two bare replies until extension semantics are implemented. */
+    if (reply->status) return EV_VERSION_REFUSED;
+    if (reply->major != 1 || (reply->minor != 6 && reply->minor != 7))
+        return EV_UNSUPPORTED;
+    if (reply->extension_size) return EV_VERSION_EXTENSION;
     for (;;) {
         int done = ev_tls_step(client, input ? work->rx + 6 : NULL, input,
                                tx + 6, EV_TLS_FRAME - 6, &output);

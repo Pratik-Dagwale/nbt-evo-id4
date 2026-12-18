@@ -1,8 +1,22 @@
 # NBT Evo ID4 and wired Android Auto
 
-**Development source only. There is no vehicle installer or tested rollback.** Keep ENET disconnected. The goal is wired projection on stock NBT Evo ID4 without an MMI box. No version here runs Android Auto on a BMW. See the [owner testing notes](docs/owner-testing.md).
+> [!WARNING]
+> **Use at your own risk. Keep ENET disconnected.**
+> This is experimental software. There is **no working BMW head-unit installer or tested recovery procedure** for stock NBT Evo ID4 here. Never copy these files to a vehicle or run the original NBT installers on an Evo. Incompatible software can disable the display, reversing camera, audio or other functions and may require professional repair. A successful PC or phone check cannot make a car safe to modify.
 
-The [native C library](native/README.md) now includes Android USB negotiation, a limited version exchange, a [mutual TLS bench test](native/bench.md), widescreen video layout and a guard that requests release of display, audio and controls for the factory camera, warnings or calls. Hardware signals and release actions still need a supported BMW host. No live phone authentication, video, sound or iDrive input has been established. The Windows utility below is separate.
+The goal is wired Android Auto on stock NBT Evo ID4 without an MMI box. [Native receiver work](native/README.md) covers USB negotiation, the version exchange, a restricted TLS experiment and display priority logic. Real phone authentication, BMW integration and end-to-end projection remain unverified.
+
+## Windows tools 1.1
+
+| Tool | What it can do |
+| --- | --- |
+| EvoBench | Check a manually entered software label and local package without executing it. The result explains why head-unit installation is blocked. Export a report with fixed labels. |
+| EvoPhoneCheck | Optionally request a protocol version from one phone running Google's Android Auto developer server. The utility ends the connection before authentication. No desktop emulator is used for this check. |
+| EvoBenchSetup | Install both tools, the warning and the phone guide for the current Windows user. Remove them using Windows Settings → Apps → Installed apps. All changes made by Setup stay on the PC. |
+
+**Use at your own risk.** The Windows builds are unsigned. Keep Windows protections enabled. [Read the warning](setup/WARNING.txt) before running them. The [owner guide](docs/owner-testing.md) explains what still blocks any vehicle test.
+
+The [optional phone test](docs/phone-check.txt) requires Google's Android SDK Platform-Tools, Android Auto developer mode and USB debugging on a trusted personal computer. Skip it if unsure. Never share a phone screenshot or diagnostic dump. Only the single EV1 line is needed. The test does not assess the car's USB accessory path.
 
 ## EvoBench desktop utility
 
@@ -15,10 +29,10 @@ EvoBench helps identify a BMW head unit, checks a file header and runs an Androi
 1. Download [EvoBench.exe](https://github.com/Pratik-Dagwale/nbt-evo-id4/raw/main/dist/EvoBench.exe) and compare `Get-FileHash .\EvoBench.exe -Algorithm SHA256` with [the published checksum](dist/SHA256SUMS.txt). This experimental build is unsigned. Keep Windows security protections enabled. Build from source if the executable is blocked.
 2. Start as a normal user. The pre-filled **NBTevo_D15252I** is an example from a BMW service bulletin. Enter the software line or map name from **Navigation → Options → Navigation system version**. The result updates as you type. The program never reads the car.
 3. Use **Inspect file** to identify a 32-bit x86 or ARM ELF file, Windows PE file or ZIP archive. The program reads a 4 KiB header and checks the full SHA-256 if the file size matches one of four known packages. A match identifies the original NBT package even if renamed. An unknown file is never approved. No inspected package is launched.
-4. **USB test** is optional. It requires Google's separately installed emulator and an Android phone. **In-car setup** explains the two routes for stock ID4.
+4. **USB test** is optional. It requires Google's separately installed emulator and an Android phone. **ID4 options** explains the two routes for stock ID4.
 5. **Save report** creates a UTF-16 text file with fixed labels. It excludes raw input, filenames and USB identifiers. Pick a new filename each time.
 
-## What works on the car
+## Other options and their limits
 
 | Goal | Practical route for a stock NBT Evo ID4 |
 | --- | --- |
@@ -53,6 +67,6 @@ Reviewed 18 December 2026. No verified software-only receiver for stock **NBTevo
 
 ## Build and verify
 
-On Windows with x64 MinGW-w64 GCC and GNU ar on PATH, run `build.cmd`. This runs the C tests and creates `build\EvoBench.exe` plus a separate Windows static library in `native\build\libevocore.a`. No administrator privileges, network services or additional runtimes are required by the utility. See [verification and build notes](docs/testing.md) for the portable build and test coverage. [Windows CI](https://github.com/Pratik-Dagwale/nbt-evo-id4/actions) builds against Windows headers, tests the GUI and saves a separate native artifact.
+On Windows with x64 MinGW-w64 GCC and GNU ar on PATH, run `build.cmd`. This runs the C tests and creates `build\EvoBench.exe` and `build\EvoPhoneCheck.exe` plus a separate Windows static library in `native\build\libevocore.a`. The optional phone test uses a local ADB service. To build the current-user setup executable with Inno Setup 6.3 or later installed, run `setup\build.cmd`. See [verification and build notes](docs/testing.md) for the portable build and test coverage. [Windows CI](https://github.com/Pratik-Dagwale/nbt-evo-id4/actions) builds against Windows headers, tests the GUI and saves a separate native artifact.
 
 Independent project. BMW and Google do not endorse this utility. No BMW firmware, Google emulator, third-party head-unit software or access credentials are included.

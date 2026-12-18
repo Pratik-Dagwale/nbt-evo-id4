@@ -18,11 +18,11 @@ jobs:
         with:
           persist-credentials: false
       - name: Run USB, TLS and presentation tests
-        run: make test tls-test CC=gcc
+        run: make test tls-test phone-test CC=gcc
       - name: Run with address and undefined behaviour sanitizers
         env:
           UBSAN_OPTIONS: halt_on_error=1
           ASAN_OPTIONS: halt_on_error=1
-        run: make test tls-test CC=clang OUT=build/sanitized CFLAGS="-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined"
+        run: make test tls-test phone-test CC=clang OUT=build/sanitized CFLAGS="-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined"
       - name: Check ARMv7 little-endian portability of the core
         run: make arm-check

@@ -25,7 +25,7 @@ typedef enum {
     EV_WRONG_DEVICE = -4, EV_ACCESSORY_MODE = -5, EV_DESCRIPTOR = -6,
     EV_TIMEOUT = -7, EV_TRANSPORT = -8, EV_FRAMING = -9,
     EV_VERSION_REFUSED = -10, EV_UNSUPPORTED = -11, EV_CLOCK = -12,
-    EV_TLS_ERROR = -13
+    EV_TLS_ERROR = -13, EV_VERSION_EXTENSION = -14
 } ev_result;
 
 typedef struct {
@@ -84,6 +84,10 @@ ev_result ev_wired_attach(ev_wired *s, const ev_attachment *device,
 ev_result ev_wired_exchange(ev_wired *s, const ev_attachment *device,
                              ev_bulk_fn bulk, void *bulk_context,
                              uint8_t scratch[EV_MAX_RESPONSE]);
+
+/* Same offer on the accessory path and the optional developer server path.
+ * No transport, session or device state is changed by this encoder. */
+void ev_version_request(uint8_t out[EV_VERSION_REQUEST_SIZE]);
 
 /* The prefix parser accepts exactly one unencrypted, single-frame version
  * reply. Split USB reads are fine. Multiple protocol frames are rejected. */

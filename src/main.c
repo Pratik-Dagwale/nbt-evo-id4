@@ -231,8 +231,9 @@ static void paint(HDC dc) {
     fill(dc,22,32,8,29,RGB(62,214,189));
     label(dc,heading,white,40,28,156,40,L"EvoBench");
     label(dc,small,muted,22,73,170,22,L"NBT EVO   /   ID4");
-    label(dc,small,muted,22,424,163,74,L"Local checks only.\nNo vehicle connection.\nNo firmware writes.");
-    label(dc,small,muted,22,551,170,22,L"1.0    /    WINDOWS x64");
+    label(dc,bold,RGB(255,204,138),22,382,170,25,L"Use at your own risk");
+    label(dc,small,muted,22,412,170,78,L"Keep ENET disconnected.\nNo vehicle connection.\nNo firmware writes.\nNo tested rollback.");
+    label(dc,small,muted,22,551,170,22,L"1.1    /    WINDOWS x64");
     label(dc,small,accent,232,29,646,22,
           page==OVERVIEW ? L"01    /    COMPATIBILITY" : page==DESKTOP ? L"02    /    LAPTOP ONLY" : L"03    /    STOCK ID4");
     if (page==OVERVIEW) {
@@ -248,7 +249,10 @@ static void paint(HDC dc) {
         label(dc,bold,ink,254,399,405,24,L"Check a local file");
         label(dc,body,note,254,433,600,56,checked ? binary_names[binary] :
               L"Check a file header. Files matching the size of a listed release also get a full SHA-256 check. Nothing is run or extracted.");
-        label(dc,small,note,232,530,425,46,L"Compatibility evidence covers the valinet and JayJay3071 projects. A desktop test cannot establish support in the car.");
+        fill(dc,232,515,435,72,RGB(255,239,220));
+        fill(dc,232,515,4,72,RGB(173,72,20));
+        label(dc,bold,RGB(135,50,8),247,519,408,22,L"Head unit installation blocked");
+        label(dc,small,ink,247,543,408,42,preflight(unit,checked,binary));
     } else if (page==DESKTOP) {
         label(dc,big,ink,232,52,646,45,L"Test Android Auto over USB");
         card(dc,113,126);
@@ -395,7 +399,7 @@ static int run_app(void) {
     if (!body||!small||!bold||!heading||!big) return 1;
     if (!widget(FIRST,18,133,166,44,L"Head unit")
       || !widget(SECOND,18,187,166,44,L"USB test")
-      || !widget(THIRD,18,241,166,44,L"In-car setup")
+      || !widget(THIRD,18,241,166,44,L"ID4 options")
       || !widget(SAVE,18,494,166,40,L"Save report")
       || !widget(VERSION,254,191,602,30,L"NBTevo_D15252I")
       || !widget(INSPECT,686,392,170,35,L"Inspect file...")
