@@ -70,6 +70,17 @@ jobs:
             throw 'The production phone client did not cancel safely.'
           }
 
+      - name: Verify checksums of published Windows downloads
+        run: |
+          $expected = @('EvoBench.exe', 'EvoPhoneCheck.exe', 'EvoBenchSetup.exe')
+          $manifest = @(Get-Content -LiteralPath '.\dist\SHA256SUMS.txt')
+          if ($manifest.Count -ne $expected.Count) { throw 'Unexpected manifest length.' }
+          foreach ($file in $expected) {
+            $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path 'dist' $file)).Hash.ToLowerInvariant()
+            if ($manifest -cnotcontains "$digest  $file") { throw "Checksum mismatch for $file" }
+          }
+          Write-Host 'All three published Windows checksums passed.'
+
       - name: Compile the Windows GUI
         run: |
           & $env:CC -std=c11 -Wall -Wextra -Werror -Os -municode -mwindows src/main.c -o EvoBench.exe -lbcrypt -lgdi32 -lcomdlg32 -lcfgmgr32 -lshell32 -luser32 -lkernel32

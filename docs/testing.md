@@ -18,6 +18,8 @@ GitHub Actions builds with MinGW-w64 and packages with Inno Setup 6. The install
 
 The phone client test builds a separate executable with a fake bridge. An isolated Python server exercises 22 cases including cancellation, ambiguous forwarding settings, stale or refused setup, a silent peer, a split reply and failed cleanup. The production binary is run with cancellation only. No real phone or car is attached. The USB test in the EvoBench GUI uses Google's separate desktop emulator.
 
+The [published builds](../dist/README.md) are from the Windows job. The optional Debian cross build below is a separate GUI-only build. Its output differs from the MinGW-w64 executable.
+
 ## Portable executable
 
 The optional fallback build for EvoBench alone runs on x86-64 Debian 13 with GCC 14, LLVM 19, GNU binutils 2.44 and Python 3.12. The optional cross builder is specific to this application. It emits Win64 calling conventions with fixed stack frames, assembles COFF using LLVM, and links explicit Windows imports. The normal Windows build uses the Windows SDK headers supplied by MinGW-w64 instead of the small ABI declarations in `src/winlite.h`. The two build outputs will differ.
