@@ -1,0 +1,6 @@
+KERNEL32.dll GetModuleHandleW ExitProcess CreateFileW ReadFile WriteFile CloseHandle GetFileAttributesW GetDriveTypeW CreateProcessW WaitForSingleObject GetExitCodeProcess GetEnvironmentVariableW
+USER32.dll RegisterClassW CreateWindowExW AdjustWindowRect LoadCursorW ShowWindow UpdateWindow InvalidateRect EnableWindow SetFocus GetWindowTextW GetMessageW TranslateMessage DispatchMessageW IsDialogMessageW SendMessageW DefWindowProcW PostQuitMessage SetTimer KillTimer MessageBoxW BeginPaint EndPaint FillRect DrawFocusRect DrawTextW
+GDI32.dll CreateFontW CreateSolidBrush SelectObject DeleteObject SetTextColor SetBkMode
+COMDLG32.dll GetOpenFileNameW GetSaveFileNameW CommDlgExtendedError
+CFGMGR32.dll CM_Get_Device_ID_ListW
+SHELL32.dll ShellExecuteW

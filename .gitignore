@@ -1,0 +1,12 @@
+__pycache__/
+*.obj
+*.o
+*.log
+*.pdb
+*.exe
+!dist/EvoBench.exe
+!dist/
+*.zip
+*.txt.tmp
+.vs/
+build/

@@ -1,2 +1,48 @@
-# nbt-evo-id4
-Windows 11 tools for NBT Evo ID4 compatibility checks, Android Auto USB bench testing and in-car setup guidance. No vehicle writes.
+# EvoBench for NBT Evo ID4
+
+**Windows 11 x64 • USB phone test • compatibility checks • no vehicle writes**
+
+EvoBench helps identify a BMW head unit, checks a file header and runs an Android Auto test on a laptop through Google's Desktop Head Unit (DHU). It does **not** install Android Auto on a BMW, flash ID4 to ID6, unlock a head unit or connect over ENET. The BMW display remains unchanged.
+
+## Get started
+
+1. Download [EvoBench.exe](https://github.com/Pratik-Dagwale/nbt-evo-id4/raw/main/dist/EvoBench.exe) and compare `Get-FileHash .\EvoBench.exe -Algorithm SHA256` with [the published checksum](dist/SHA256SUMS.txt). This experimental build is unsigned. Keep Windows security protections enabled. Build from source if the executable is blocked.
+2. Start as a normal user. The pre-filled **NBTevo_D15252I** is an example from a BMW service bulletin. Enter the software line or map name from **Navigation → Options → Navigation system version**. The result updates as you type. The program never reads the car.
+3. Use **Inspect file** to identify a 32-bit x86 or ARM ELF file, Windows PE file or ZIP archive. Only the first 4 KiB are read. This does not validate the contents or establish safety. No inspected package is launched.
+4. **USB test** is optional. It requires Google's separately installed emulator and an Android phone. **In-car setup** explains the two routes for stock ID4.
+5. **Save report** creates a UTF-16 text file with fixed labels. It excludes raw input, filenames and USB identifiers. Pick a new filename each time.
+
+## What works on the car
+
+| Goal | Practical route for a stock NBT Evo ID4 |
+| --- | --- |
+| Android Auto on the BMW display | Confirm a separate **NBT Evo ID4-compatible receiver** with the supplier. Check display type, audio routing, microphone, controller and camera retention. Use its designated data USB port or supported wireless connection. |
+| Wireless projection | The receiver must support Android Auto. Bluetooth pairs the phone and Wi-Fi carries projection. A USB wireless adapter alone presupposes an existing wired receiver. |
+| Some Android features without changing firmware | Check **ConnectedDrive → Connection Assistant** and BMW Apps availability. Try My BMW and AAIdrive with the phone plugged directly into the car via USB. Select Bluetooth Audio for music if supported. This can add music controls and notifications. It does not produce the Android Auto screen. |
+| USB Android Auto on a laptop | Use the DHU procedure below. Success verifies only this desktop session. |
+
+Complete setup while parked. The QR codes lead to the [My BMW international Play Store listing](https://play.google.com/store/apps/details?id=de.bmw.connected.mobile20.row) and [BimmerGestalt AAIdrive](https://play.google.com/store/apps/details?id=me.hufman.androidautoidrive). Availability varies by market, phone, software and BMW service entitlement. See [AAIdrive requirements](https://github.com/BimmerGestalt/AAIdrive#install) and [connection tips](https://bimmergestalt.github.io/AAIdrive/connection.html).
+
+## USB desktop test
+
+1. Follow [Google's DHU setup guide](https://developer.android.com/training/cars/testing/dhu) for the test phone, including Android Auto developer mode, and update Android Auto. In Android Studio open **SDK Manager → SDK Tools** and install **Android Auto Desktop Head Unit Emulator** 2.x. Leave its USB libraries in place.
+2. Connect only the intended unlocked phone to the **PC** with a data cable. No vehicle cable is needed. Choose **USB test → Refresh USB**. A Google USB vendor ID is only a hint. Many phones become identifiable only after the DHU starts accessory mode. Windows may require WinUSB. Consult Google's documentation if the connection fails.
+3. If the standard SDK path was not found, use **Locate SDK tool** to select your trusted local SDK file under `extras\google\auto\desktop-head-unit.exe`. The path is checked, but the executable is not digitally authenticated by EvoBench. Confirm the displayed path before starting. Do not select an untrusted SDK copy.
+4. Select **Start rotary test** or **Start touch test**. EvoBench starts the chosen application directly with `--usb` and either `--input=rotary` or `--input=touch`. Respond to any prompts on the phone. Verify the Android Auto screen in the emulator. A running process or detected accessory is insufficient evidence of projection.
+5. In rotary mode, **1 / 2** turn the dial, arrows move, **Enter** selects and **Backspace** goes back. In touch mode use the mouse. Close the DHU separately to stop the test. Closing EvoBench leaves the emulator running.
+
+## Evidence
+
+Reviewed 18 December 2026. No verified software-only receiver for stock **NBTevo_D15252I** was established.
+
+- [BMW SI B65 25 15, page 3](https://static.nhtsa.gov/odi/tsbs/2016/MC-10151027-9999.pdf#page=3) shows this exact identifier alongside EVO maps. [BMW head unit guide, pages 9 and 11](https://static.nhtsa.gov/odi/tsbs/2018/MC-10152674-9999.pdf) distinguishes original NBT from NBT Evo. The menu or model year alone is inconclusive. Regional examples do not establish a specific car's equipment.
+- [valinet/nbt-aacp](https://github.com/valinet/nbt-aacp#install) and [JayJay3071/nbt-android-auto](https://github.com/JayJay3071/nbt-android-auto#install) target original NBT on QNX 6.5 x86, with NEXT maps and HU_NBT. Both exclude Evo. [JayJay's 14 December prerelease](https://github.com/JayJay3071/nbt-android-auto/releases/tag/v2026.12.14) distinguishes the tested features from the untested Android Auto and wireless paths.
+- [The porting notes](https://github.com/JayJay3071/nbt-android-auto/blob/main/CONTRIBUTING.md) identify a different vehicle integration library. [Issue 178](https://github.com/JayJay3071/nbt-android-auto/issues/178) discusses the hardware and software gap. Changing a Windows installer's check cannot supply a compatible receiver, video decoding, audio routing or control integration.
+- [NBTFoundry](https://github.com/NBTFoundry) targets iDrive 6. The separate [NBT-AAD compatibility table](https://github.com/Sq00ky/Supra-iDrive6-Android-Auto/blob/main/requirements.md) lists a converted ID4 unit running ID6. That result cannot establish support on original ID4 firmware.
+- [BMW Australia, page 46](https://www.bmw.com/content/dam/bmw/marketAU/bmw_com/pdf/BMW_CD_TC_AU-EN_2025.03_Final.pdf.asset.1748330566121.pdf#page=46) describes the factory OS 7 or later requirement. [Google requirements](https://support.google.com/androidauto/answer/6348019) and [pairing](https://support.google.com/androidauto/answer/6348029) explain wired and wireless operation. [BimmerTech](https://www.bimmer-tech.net/products-android-auto-mmi-pro-retrofit) lists F-series Evo ID4 support for an external interface, subject to individual vehicle checks.
+
+## Build and verify
+
+On Windows with x64 MinGW-w64 GCC on PATH, run `build.cmd`. This runs the C tests and creates `build\EvoBench.exe`. No administrator privileges, network services or additional runtimes are required by the utility. See [verification and build notes](docs/testing.md) for the portable build and test coverage. [Windows CI](https://github.com/Pratik-Dagwale/nbt-evo-id4/actions) builds against Windows headers, tests the GUI and saves a separate native artifact.
+
+Independent project. BMW and Google do not endorse this utility. No BMW firmware, Google emulator, third-party head-unit software or access credentials are included.

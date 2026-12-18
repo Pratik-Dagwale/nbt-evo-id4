@@ -1,0 +1,118 @@
+name: Windows x64 build and smoke test
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Locate the preinstalled x64 MinGW-w64 compiler
+        run: |
+          $candidates = @(
+            (Get-Command gcc.exe -CommandType Application -All -ErrorAction SilentlyContinue).Source
+            'C:\mingw64\bin\gcc.exe'
+            'C:\msys64\ucrt64\bin\gcc.exe'
+            'C:\msys64\mingw64\bin\gcc.exe'
+            "$env:ProgramData\chocolatey\lib\mingw\tools\install\mingw64\bin\gcc.exe"
+          )
+          $gcc = $null
+          foreach ($file in $candidates) {
+            if (!$file -or !(Test-Path -LiteralPath $file -PathType Leaf)) { continue }
+            $target = & $file -dumpmachine
+            if ($LASTEXITCODE -eq 0 -and $target -eq 'x86_64-w64-mingw32') {
+              $gcc = $file
+              break
+            }
+          }
+          if (!$gcc) { throw 'No preinstalled x64 MinGW-w64 GCC found.' }
+          $version = & $gcc -dumpfullversion -dumpversion
+          if ($LASTEXITCODE -ne 0 -or !$version) { throw 'Could not identify GCC version.' }
+          Write-Host "$gcc ($target, GCC $version)"
+          "CC=$gcc" >> $env:GITHUB_ENV
+          (Split-Path -Parent $gcc) >> $env:GITHUB_PATH
+
+      - name: Run evidence and bench tests
+        run: |
+          foreach ($suite in 'evidence', 'bench') {
+            $exe = Join-Path $env:RUNNER_TEMP "$suite.exe"
+            & $env:CC -std=c11 -Wall -Wextra -Werror -Os "tests/$suite.c" -o $exe
+            if ($LASTEXITCODE -ne 0) { throw "Compilation failed for $suite" }
+            & $exe
+            if ($LASTEXITCODE -ne 0) { throw "$suite failed with exit code $LASTEXITCODE" }
+            Write-Host "$suite passed"
+          }
+
+      - name: Compile the Windows GUI
+        run: |
+          & $env:CC -std=c11 -Wall -Wextra -Werror -Os -municode -mwindows src/main.c -o EvoBench.exe -lgdi32 -lcomdlg32 -lcfgmgr32 -lshell32 -luser32 -lkernel32
+          if ($LASTEXITCODE -ne 0) { throw 'EvoBench build failed.' }
+
+      - name: Verify GUI startup and clean shutdown
+        run: |
+          Add-Type -Namespace EvoBenchTest -Name User32 -MemberDefinition @'
+          [System.Runtime.InteropServices.DllImport("user32.dll", ExactSpelling = true,
+              CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+          public static extern System.IntPtr FindWindowW(System.IntPtr className, string caption);
+          '@
+
+          function Test-EvoBenchWindow([string]$Path) {
+            Write-Host "Starting $Path"
+            $app = Start-Process -FilePath (Resolve-Path -LiteralPath $Path).Path -PassThru
+            try {
+              $timer = [Diagnostics.Stopwatch]::StartNew()
+              $found = $false
+              while ($timer.Elapsed.TotalSeconds -lt 20) {
+                $app.Refresh()
+                if ($app.HasExited) { throw "$Path exited early with code $($app.ExitCode)" }
+                $handle = $app.MainWindowHandle
+                $caption = $app.MainWindowTitle
+                if ($handle -ne [IntPtr]::Zero -and $caption -match 'EvoBench' -and
+                    [EvoBenchTest.User32]::FindWindowW([IntPtr]::Zero, $caption) -eq $handle -and
+                    $app.Responding) {
+                  $found = $true
+                  break
+                }
+                Start-Sleep -Milliseconds 150
+              }
+              if (!$found) { throw "$Path did not open a responsive EvoBench window." }
+              & .\tests\window.ps1 -Window $handle
+              if (!$app.CloseMainWindow()) { throw "$Path rejected the close request." }
+              if (!$app.WaitForExit(10000)) { throw "$Path did not exit within 10 seconds." }
+              if ($app.ExitCode -ne 0) { throw "$Path exited with code $($app.ExitCode)" }
+              Write-Host "$Path opened and closed successfully."
+            } finally {
+              if (!$app.HasExited) { $app.Kill() }
+              $app.Dispose()
+            }
+          }
+
+          Test-EvoBenchWindow '.\EvoBench.exe'
+          if (Test-Path -LiteralPath '.\dist\EvoBench.exe' -PathType Leaf) {
+            Test-EvoBenchWindow '.\dist\EvoBench.exe'
+          }
+
+      - name: Generate checksum for the tested Windows build
+        run: |
+          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath '.\EvoBench.exe').Hash.ToLowerInvariant()
+          "$hash  EvoBench.exe" | Set-Content -Encoding ascii -LiteralPath '.\SHA256SUMS.txt'
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: EvoBench-Windows-x64
+          if-no-files-found: error
+          path: |
+            EvoBench.exe
+            SHA256SUMS.txt
