@@ -8,7 +8,7 @@ EvoBench helps identify a BMW head unit, checks a file header and runs an Androi
 
 1. Download [EvoBench.exe](https://github.com/Pratik-Dagwale/nbt-evo-id4/raw/main/dist/EvoBench.exe) and compare `Get-FileHash .\EvoBench.exe -Algorithm SHA256` with [the published checksum](dist/SHA256SUMS.txt). This experimental build is unsigned. Keep Windows security protections enabled. Build from source if the executable is blocked.
 2. Start as a normal user. The pre-filled **NBTevo_D15252I** is an example from a BMW service bulletin. Enter the software line or map name from **Navigation → Options → Navigation system version**. The result updates as you type. The program never reads the car.
-3. Use **Inspect file** to identify a 32-bit x86 or ARM ELF file, Windows PE file or ZIP archive. Only the first 4 KiB are read. This does not validate the contents or establish safety. No inspected package is launched.
+3. Use **Inspect file** to identify a 32-bit x86 or ARM ELF file, Windows PE file or ZIP archive. The program reads a 4 KiB header and checks the full SHA-256 if the file size matches one of four known packages. A match identifies the original NBT package even if renamed. An unknown file is never approved. No inspected package is launched.
 4. **USB test** is optional. It requires Google's separately installed emulator and an Android phone. **In-car setup** explains the two routes for stock ID4.
 5. **Save report** creates a UTF-16 text file with fixed labels. It excludes raw input, filenames and USB identifiers. Pick a new filename each time.
 
@@ -30,6 +30,10 @@ Complete setup while parked. The QR codes lead to the [My BMW international Play
 3. If the standard SDK path was not found, use **Locate SDK tool** to select your trusted local SDK file under `extras\google\auto\desktop-head-unit.exe`. The path is checked, but the executable is not digitally authenticated by EvoBench. Confirm the displayed path before starting. Do not select an untrusted SDK copy.
 4. Select **Start rotary test** or **Start touch test**. EvoBench starts the chosen application directly with `--usb` and either `--input=rotary` or `--input=touch`. Respond to any prompts on the phone. Verify the Android Auto screen in the emulator. A running process or detected accessory is insufficient evidence of projection.
 5. In rotary mode, **1 / 2** turn the dial, arrows move, **Enter** selects and **Backspace** goes back. In touch mode use the mouse. Close the DHU separately to stop the test. Closing EvoBench leaves the emulator running.
+
+### Offline release identification
+
+The four SHA-256 values and file sizes in [releases.h](src/releases.h) come from GitHub release metadata for the Windows installer and Python ZIP in [JayJay3071 v2026.12.14](https://api.github.com/repos/JayJay3071/nbt-android-auto/releases/tags/v2026.12.14) and [valinet v2026.12.14.48-be19f03d](https://api.github.com/repos/valinet/nbt-aacp/releases/tags/v2026.12.14.48-be19f03d). All four target original NBT. The list is a fixed snapshot. No packages are downloaded, executed or unpacked during inspection. Even a genuine copy is incompatible with NBT Evo.
 
 ## Evidence
 

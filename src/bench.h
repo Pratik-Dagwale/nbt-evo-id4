@@ -23,7 +23,10 @@ static const wchar_t *const binary_names[] = {
     L"32-bit ARM ELF. CPU type alone cannot confirm compatibility.",
     L"Other ELF format. Firmware compatibility is unknown.",
     L"Windows PE file. Its embedded payload has not been checked.",
-    L"ZIP archive. Contents have not been extracted or verified."
+    L"ZIP archive. No matching release identified. Contents have not been extracted.",
+    L"SHA-256 matches JayJay3071 v2026.12.14. Original NBT only. Do not install on NBT Evo.",
+    L"SHA-256 matches valinet v2026.12.14.48-be19f03d. Original NBT only. Do not install on NBT Evo.",
+    L"File size matches a listed release but the hash could not be verified. Leave this file unopened."
 };
 
 typedef enum { USB_UNCHECKED, USB_FAILED, USB_NONE, USB_GOOGLE, USB_ACCESSORY } USB;

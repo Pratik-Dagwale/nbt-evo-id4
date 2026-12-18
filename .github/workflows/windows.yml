@@ -46,9 +46,9 @@ jobs:
 
       - name: Run evidence and bench tests
         run: |
-          foreach ($suite in 'evidence', 'bench') {
+          foreach ($suite in 'evidence', 'bench', 'releases') {
             $exe = Join-Path $env:RUNNER_TEMP "$suite.exe"
-            & $env:CC -std=c11 -Wall -Wextra -Werror -Os "tests/$suite.c" -o $exe
+            & $env:CC -std=c11 -Wall -Wextra -Werror -Os "tests/$suite.c" -o $exe -lbcrypt
             if ($LASTEXITCODE -ne 0) { throw "Compilation failed for $suite" }
             & $exe
             if ($LASTEXITCODE -ne 0) { throw "$suite failed with exit code $LASTEXITCODE" }
@@ -57,7 +57,7 @@ jobs:
 
       - name: Compile the Windows GUI
         run: |
-          & $env:CC -std=c11 -Wall -Wextra -Werror -Os -municode -mwindows src/main.c -o EvoBench.exe -lgdi32 -lcomdlg32 -lcfgmgr32 -lshell32 -luser32 -lkernel32
+          & $env:CC -std=c11 -Wall -Wextra -Werror -Os -municode -mwindows src/main.c -o EvoBench.exe -lbcrypt -lgdi32 -lcomdlg32 -lcfgmgr32 -lshell32 -luser32 -lkernel32
           if ($LASTEXITCODE -ne 0) { throw 'EvoBench build failed.' }
 
       - name: Verify GUI startup and clean shutdown

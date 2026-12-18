@@ -10,9 +10,11 @@
 #include <commdlg.h>
 #include <cfgmgr32.h>
 #include <shellapi.h>
+#include <bcrypt.h>
 #endif
 #include "bench.h"
 #include "qr.h"
+#include "releases.h"
 
 _Static_assert(sizeof(wchar_t)==2 && sizeof(void*)==8,"Build for 64-bit Windows.");
 enum { OVERVIEW, DESKTOP, CAR };
@@ -65,7 +67,7 @@ static int choose(wchar_t *path,int save,int sdk) {
     box.lpstrFile=path;
     box.nMaxFile=PATH_CAP;
     box.lpstrTitle=save ? L"Save a new report" : sdk ?
-        L"Select Google's SDK executable in extras\\google\\auto" : L"Read a file header without running it";
+        L"Select Google's SDK executable in extras\\google\\auto" : L"Check a file without running it";
     box.lpstrFilter=save ? L"Text report\0*.txt\0\0" : sdk ?
         L"Desktop Head Unit\0desktop-head-unit.exe\0\0" : L"All files\0*.*\0\0";
     box.Flags=OFN_NOCHANGEDIR|OFN_PATHMUSTEXIST|OFN_EXPLORER|OFN_NODEREFERENCELINKS|OFN_HIDEREADONLY;
@@ -87,10 +89,10 @@ static void inspect_file(void) {
     if (h==INVALID_HANDLE_VALUE) { alert(L"Windows could not open this file for reading."); return; }
     DWORD n=0;
     BOOL ok=ReadFile(h,bytes,sizeof(bytes),&n,NULL);
+    if (ok) binary=check_release(h,bytes,n,inspect(bytes,n));
     CloseHandle(h);
     if (!ok) { alert(L"Could not read the file header."); return; }
     checked=1;
-    binary=inspect(bytes,n);
     for (volatile size_t i=0;i<n;++i) bytes[i]=0;
     refresh_screen();
 }
@@ -245,7 +247,7 @@ static void paint(HDC dc) {
         card(dc,379,124);
         label(dc,bold,ink,254,399,405,24,L"Check a local file");
         label(dc,body,note,254,433,600,56,checked ? binary_names[binary] :
-              L"Inspect the first 4 KiB of a file. Nothing is run or extracted. A header cannot prove that a package is safe.");
+              L"Check a file header. Files matching the size of a listed release also get a full SHA-256 check. Nothing is run or extracted.");
         label(dc,small,note,232,530,425,46,L"Compatibility evidence covers the valinet and JayJay3071 projects. A desktop test cannot establish support in the car.");
     } else if (page==DESKTOP) {
         label(dc,big,ink,232,52,646,45,L"Test Android Auto over USB");

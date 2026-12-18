@@ -10,7 +10,8 @@ typedef enum {
 } Unit;
 
 typedef enum {
-    BIN_UNKNOWN, BIN_ELF_X86, BIN_ELF_ARM, BIN_ELF_OTHER, BIN_PE, BIN_ARCHIVE
+    BIN_UNKNOWN, BIN_ELF_X86, BIN_ELF_ARM, BIN_ELF_OTHER, BIN_PE, BIN_ARCHIVE,
+    BIN_JAY, BIN_VALINET, BIN_UNVERIFIED
 } Binary;
 
 static wchar_t ev_upper(wchar_t c) {

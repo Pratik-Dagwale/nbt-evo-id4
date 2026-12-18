@@ -5,7 +5,8 @@
 | Check | Coverage |
 | --- | --- |
 | `tests/evidence.c` | 47 labels including the example EVO build, confusing I/1/L suffixes, mixed evidence, unsupported and missing labels. Synthetic ELF, ZIP and PE files, truncated headers and malformed offsets. 12,000 deterministic random binary and text pairs. |
-| `tests/bench.c` | USB accessory, audio-only and other devices. Malformed device lists. SDK paths, quoting, buffer capacity, rotary and touch selection. All 720 combinations of recognised unit, file, USB and process status in the report generator. |
+| `tests/bench.c` | USB accessory, audio-only and other devices. Malformed device lists. SDK paths, quoting, buffer capacity, rotary and touch selection. All 1,080 combinations of recognised unit, file, USB and process status in the report generator. |
+| `tests/releases.c` | All four release sizes, SHA-256 matching, same-size changes, Windows BCrypt streaming and a synthetic file with a known digest. |
 | `tests/test_cross.py` | Five checks covering reproducibility, PE structure, missing symbols, invalid import paths and oversized stack frames on the cross build. |
 | `tools/qr.py --check` | Regenerates both Google Play codes and decodes them using ZBar at two sizes. |
 | `tests/window.ps1` | With the Windows workflow, check the three pages and USB refresh, then ask each process to close cleanly. |
@@ -19,7 +20,7 @@ python3 tools/cross.py src/main.c tools/imports.txt dist/EvoBench.exe
 (cd dist && sha256sum -c SHA256SUMS.txt)
 python3 tests/test_cross.py -v
 python3 tools/qr.py --check
-for suite in evidence bench; do
+for suite in evidence bench releases; do
     gcc -std=c11 -fshort-wchar -Wall -Wextra -Werror -O1 -no-pie \
         -fsanitize=address,undefined -fno-omit-frame-pointer "tests/$suite.c" -o "/tmp/evobench-$suite"
     ASAN_OPTIONS=detect_leaks=0 "/tmp/evobench-$suite"

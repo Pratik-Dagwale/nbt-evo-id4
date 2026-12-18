@@ -53,6 +53,15 @@ typedef struct { HANDLE hProcess,hThread; DWORD pid,tid; } PROCESS_INFORMATION;
 typedef struct { UINT CtlType,CtlID,itemID,itemAction,itemState; HWND hwndItem; HDC hDC; RECT rcItem; uintptr_t itemData; } DRAWITEMSTRUCT;
 _Static_assert(sizeof(WNDCLASSW)==72 && sizeof(MSG)==48 && sizeof(PAINTSTRUCT)==72,"Win32 window ABI");
 _Static_assert(sizeof(OPENFILENAMEW)==152 && sizeof(STARTUPINFOW)==104 && sizeof(DRAWITEMSTRUCT)==64,"Win32 dialog ABI");
+typedef void *BCRYPT_ALG_HANDLE,*BCRYPT_HASH_HANDLE;
+typedef union { int64_t QuadPart; } LARGE_INTEGER;
+extern BOOL GetFileSizeEx(HANDLE,LARGE_INTEGER*);
+extern int32_t BCryptOpenAlgorithmProvider(BCRYPT_ALG_HANDLE*,const wchar_t*,const wchar_t*,ULONG);
+extern int32_t BCryptCreateHash(BCRYPT_ALG_HANDLE,BCRYPT_HASH_HANDLE*,uint8_t*,ULONG,uint8_t*,ULONG,ULONG);
+extern int32_t BCryptHashData(BCRYPT_HASH_HANDLE,uint8_t*,ULONG,ULONG);
+extern int32_t BCryptFinishHash(BCRYPT_HASH_HANDLE,uint8_t*,ULONG,ULONG);
+extern int32_t BCryptDestroyHash(BCRYPT_HASH_HANDLE);
+extern int32_t BCryptCloseAlgorithmProvider(BCRYPT_ALG_HANDLE,ULONG);
 #define CALLBACK
 #define WINAPI
 #define RGB(r,g,b) ((uint32_t)((r)|((g)<<8)|((b)<<16)))

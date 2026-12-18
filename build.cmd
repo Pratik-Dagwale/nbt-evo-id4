@@ -6,9 +6,9 @@ where gcc.exe >nul 2>nul || (
   exit /b 1
 )
 if not exist build mkdir build
-for %%T in (evidence bench) do (
-  gcc.exe -std=c11 -Os -Wall -Wextra -Werror tests\%%T.c -o build\%%T.exe || exit /b 1
+for %%T in (evidence bench releases) do (
+  gcc.exe -std=c11 -Os -Wall -Wextra -Werror tests\%%T.c -o build\%%T.exe -lbcrypt || exit /b 1
   build\%%T.exe || exit /b 1
 )
-gcc.exe -std=c11 -Os -Wall -Wextra -Werror -municode -mwindows src\main.c -o build\EvoBench.exe -lgdi32 -lcomdlg32 -lcfgmgr32 -lshell32 -luser32 -lkernel32 || exit /b 1
+gcc.exe -std=c11 -Os -Wall -Wextra -Werror -municode -mwindows src\main.c -o build\EvoBench.exe -lbcrypt -lgdi32 -lcomdlg32 -lcfgmgr32 -lshell32 -luser32 -lkernel32 || exit /b 1
 echo Build complete. The new program is in build\EvoBench.exe

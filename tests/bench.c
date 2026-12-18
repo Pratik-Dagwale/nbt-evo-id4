@@ -33,7 +33,7 @@ int main(void) {
     TEST_USB(L"USB\\VID_1234&PID_2D00\0",USB_NONE);
     TEST_USB(L"USB\\VID_18D1&PID_2DOO\0",USB_NONE);
     for(int u=0;u<=UNIT_CONFLICT;++u)
-        for(int b=0;b<=BIN_ARCHIVE;++b)
+        for(int b=0;b<=BIN_UNVERIFIED;++b)
             for(int i=0;i<=USB_ACCESSORY;++i)
                 for(int l=0;l<=LAB_ERROR;++l)
                     assert(report(buffer,LEN(buffer),(Unit)u,1,(Binary)b,(USB)i,(Lab)l));
