@@ -103,7 +103,42 @@ static BOOL CALLBACK close_window(HWND hwnd, LPARAM pid)
     return TRUE;
 }
 
-static const char *run_dhu(wchar_t exe[MAX_PATH],const wchar_t *ini)
+typedef struct {
+    int started, exited;
+    DWORD exit_code;
+    ULONGLONG elapsed;
+} run_info;
+
+/* BASIC shares the launcher's console so that a short-lived DHU cannot
+ * take its diagnostics away. No redirection, scraping or capture. Keep
+ * normal console editing available after the DHU changes its mode. */
+typedef struct {
+    HANDLE in, out;
+    DWORD input_mode, output_mode;
+} console_state;
+
+static int console_open(console_state *c)
+{
+    DWORD share=FILE_SHARE_READ|FILE_SHARE_WRITE;
+    c->in=CreateFileW(L"CONIN$",GENERIC_READ|GENERIC_WRITE,share,NULL,OPEN_EXISTING,0,NULL);
+    c->out=CreateFileW(L"CONOUT$",GENERIC_READ|GENERIC_WRITE,share,NULL,OPEN_EXISTING,0,NULL);
+    if (GetConsoleMode(c->in,&c->input_mode) && GetConsoleMode(c->out,&c->output_mode))
+        return 1;
+    if (c->in!=INVALID_HANDLE_VALUE) CloseHandle(c->in);
+    if (c->out!=INVALID_HANDLE_VALUE) CloseHandle(c->out);
+    return 0;
+}
+
+static int console_close(console_state *c)
+{
+    BOOL a=SetConsoleMode(c->in,c->input_mode);
+    BOOL b=SetConsoleMode(c->out,c->output_mode);
+    CloseHandle(c->in);
+    CloseHandle(c->out);
+    return a && b;
+}
+
+static const char *run_dhu(wchar_t exe[MAX_PATH],const wchar_t *ini,run_info *info)
 {
     STARTUPINFOW si={0};
     PROCESS_INFORMATION pi={0};
@@ -118,8 +153,10 @@ static const char *run_dhu(wchar_t exe[MAX_PATH],const wchar_t *ini)
     wcscpy(cwd,exe);
     *wcsrchr(cwd,L'\\')=0;
     wcscat(cmd,exe);
-    wcscat(cmd,L"\" --adb=5277 --input=rotary --config=\"");
-    wcscat(cmd,ini);
+    if (ini) {
+        wcscat(cmd,L"\" --adb=5277 --input=rotary --config=\"");
+        wcscat(cmd,ini);
+    }
     wcscat(cmd,L"\"");
     si.cb=sizeof si;
     /* Apply a lifetime limit only to this new receiver and its children.
@@ -128,7 +165,7 @@ static const char *run_dhu(wchar_t exe[MAX_PATH],const wchar_t *ini)
     if (!job) return result;
     limit.BasicLimitInformation.LimitFlags=JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
     if (!SetInformationJobObject(job,JobObjectExtendedLimitInformation,&limit,sizeof limit) ||
-        !CreateProcessW(exe,cmd,NULL,NULL,FALSE,CREATE_NEW_CONSOLE|CREATE_SUSPENDED,
+        !CreateProcessW(exe,cmd,NULL,NULL,FALSE,CREATE_SUSPENDED|(ini?CREATE_NEW_CONSOLE:0),
                         NULL,cwd,&si,&pi)) {
         CloseHandle(job);
         return result;
@@ -138,11 +175,16 @@ static const char *run_dhu(wchar_t exe[MAX_PATH],const wchar_t *ini)
         TerminateProcess(pi.hProcess,1);
         WaitForSingleObject(pi.hProcess,2000);
     } else {
+        info->started=1;
         start=GetTickCount64();
         for (;;) {
             DWORD state=WaitForSingleObject(pi.hProcess,200);
             if (state==WAIT_OBJECT_0) {
-                result=GetExitCodeProcess(pi.hProcess,&code) && !code ? "OK":"FAILED";
+                if (GetExitCodeProcess(pi.hProcess,&code)) {
+                    info->exited=1;
+                    info->exit_code=code;
+                    result=code ? "FAILED":"OK";
+                } else result="FAILED";
                 break;
             }
             if (state!=WAIT_TIMEOUT) result="FAILED";
@@ -156,6 +198,7 @@ static const char *run_dhu(wchar_t exe[MAX_PATH],const wchar_t *ini)
             }
             break;
         }
+        info->elapsed=GetTickCount64()-start;
     }
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
@@ -189,6 +232,58 @@ static const char *observation(const char *question)
     return "UNKNOWN";
 }
 
+/* An SDK process exiting zero is not evidence of projection. The only
+ * observations reported are fixed choices, even for unrecognised input. */
+static const char *hint(void)
+{
+    char answer[16];
+    static const char *const labels[]={
+        "NONE","PHONE","LINK","TLS","OPTIONS","DISPLAY","AUDIO","OTHER"
+    };
+    puts("Choose one clue you saw on the phone or in Google's output above.\n"
+         "Do not paste any messages. Ignore a missing default headunit.ini alone.\n"
+         "  0  No error seen            1  Phone setup, permissions or refusal\n"
+         "  2  Connect, read or transport failed / disconnected\n"
+         "  3  SSL, TLS or certificate error\n"
+         "  4  Option, usage or invalid configuration\n"
+         "  5  Display, video or graphics error\n"
+         "  6  Audio error              7  Another error");
+    if (line("Digit or Enter if unsure. ",answer,sizeof answer) &&
+        answer[0]>='0' && answer[0]<='7' && !answer[1])
+        return labels[answer[0]-'0'];
+    return "UNKNOWN";
+}
+
+static int basic_report(const char *run,const run_info *info,const char *cleanup)
+{
+    const char *view="UNKNOWN", *end="NA", *clue="NA", *duration="NA";
+    int success;
+    if (info->started) {
+        duration=info->elapsed<5000 ? "UNDER5S" :
+                 info->elapsed<30000 ? "5TO29S":"30SPLUS";
+        puts("A dashboard or the Android Auto app list counts. A logo alone does not.");
+        view=observation("Did you see Android Auto on the laptop? [y/n, Enter if unsure] ");
+        if (info->exited) {
+            const char *manual=observation("Did you close the receiver yourself? [y/n] ");
+            end=!strcmp(manual,"YES") ? "USER" : !strcmp(manual,"NO") ? "AUTO":"UNKNOWN";
+        } else end="STOPPED";
+        if (strcmp(view,"YES") || strcmp(end,"USER") || info->exit_code)
+            clue=hint();
+    }
+    success=info->exited && !info->exit_code && !strcmp(view,"YES") &&
+            !strcmp(end,"USER") && !strcmp(cleanup,"OK");
+    if (info->exited) {
+        run=info->exit_code ? "NONZERO":"ZERO";
+        if (!info->exit_code && !success)
+            puts("The receiver returned code 0. A stable session was not confirmed.");
+    }
+    printf("\nEV3 MODE=BASIC RUN=%s TIME=%s VIEW=%s END=%s HINT=%s CLEANUP=%s\n",
+           run,duration,view,end,clue,cleanup);
+    puts("Share only the EV3 line. Keep Google's console output private.");
+    if (success) return 0;
+    return !info->exited || info->exit_code || strcmp(cleanup,"OK") ? 1:2;
+}
+
 int main(int argc,char **argv)
 {
     wchar_t exe[MAX_PATH], ini[MAX_PATH]={0};
@@ -196,26 +291,42 @@ int main(int argc,char **argv)
     const char *run="MISSING",*cleanup="NA",*view="UNKNOWN",*rotary="UNKNOWN";
     HANDLE lock=NULL;
     ev_bridge_result bridge;
+    console_state console={0};
+    run_info info={0};
+    int basic, attached=0, status;
     (void)argv;
     SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOOPENFILEERRORBOX);
-    puts("EvoLive | Android Auto on your Windows PC | Use at your own risk.\n"
+    puts("EvoLive 1.1 | Android Auto on your Windows PC | Use at your own risk.\n"
          "Leave ENET and the car disconnected. Use only your trusted private PC.\n"
          "Close other phone tools. Start the Android Auto head unit server.\n"
          "Connect one unlocked phone by USB. Approve only your own computer.\n"
          "Google's desktop receiver may show personal content and play audio.\n"
          "This temporarily forwards port 5277 via ADB. No vehicle writes.\n");
-    if (argc!=1 || !line("Type LIVE to start, or press Enter to cancel. ",answer,sizeof answer)
-        || strcmp(answer,"LIVE")) {
+    puts("BASIC    Start Google with no launcher settings. Keep its messages here.\n"
+         "LIVE     Try the wide screen and rotary keys in a separate console.\n"
+         "Keep the phone unlocked. Never send screenshots or console text.");
+    if (argc!=1 || !line("Type BASIC or LIVE, or press Enter to cancel. ",answer,sizeof answer)
+        || (strcmp(answer,"LIVE") && strcmp(answer,"BASIC"))) {
         puts("Cancelled.");
         return 0;
     }
+    basic=!strcmp(answer,"BASIC");
     if (!SetConsoleCtrlHandler(on_signal,TRUE)) { run="START"; goto done; }
     if (!locate(exe)) goto done;
-    lock=make_profile(ini);
-    if (!lock) { run="PROFILE"; goto done; }
-    puts("Opening the USB connection. In the Android Auto window try 1 and 2.\n"
-         "Look for focus moving left and right. Use Alt+Q there to finish.\n"
-         "Leave this launcher open. Session limit is 10 minutes.");
+    if (basic) {
+        if (!console_open(&console)) { run="CONSOLE"; goto done; }
+        attached=1;
+        puts("BASIC uses Google's own settings. Check the unlocked phone for prompts.\n"
+             "Once you see the dashboard, use Alt+Q in the receiver window to exit.\n"
+             "If it closes by itself, wait for questions here. Keep this console open.\n"
+             "The test ends after 10 minutes. Google's messages below are private.");
+    } else {
+        lock=make_profile(ini);
+        if (!lock) { run="PROFILE"; goto done; }
+        puts("Opening the USB connection. In the Android Auto window try 1 and 2.\n"
+             "Look for focus moving left and right. Use Alt+Q there to finish.\n"
+             "Leave this launcher open. Session limit is 10 minutes.");
+    }
     fflush(stdout);
     bridge=ev_bridge_open();
     if (bridge!=EV_BRIDGE_OK) {
@@ -223,9 +334,10 @@ int main(int argc,char **argv)
         if (bridge==EV_BRIDGE_UNCERTAIN) cleanup="CHECK";
         goto done;
     }
-    run=run_dhu(exe,ini);
+    run=run_dhu(exe,basic ? NULL:ini,&info);
     cleanup=ev_bridge_close()==EV_BRIDGE_OK ? "OK":"CHECK";
 done:
+    if (attached && !console_close(&console)) cleanup="CHECK";
     if (lock && !CloseHandle(lock)) cleanup="CHECK";
     if (ini[0] && !DeleteFileW(ini)) cleanup="CHECK";
     SetConsoleCtrlHandler(on_signal,FALSE);
@@ -236,6 +348,13 @@ done:
         puts("Check the default Google SDK installation of Desktop Head Unit and Platform-Tools.");
     if (!strcmp(run,"FORWARD"))
         puts("Check USB approval, other phone tools and port conflicts. Do not replace a forward.");
+    if (!strcmp(run,"CONSOLE"))
+        puts("Open EvoLive directly in a private Windows console.");
+    if (basic) {
+        status=basic_report(run,&info,cleanup);
+        line("Press Enter to exit. ",answer,sizeof answer);
+        return status;
+    }
     if (!strcmp(run,"OK")) {
         puts("Report only what you observed. Enter skips an observation.");
         view=observation("Did the live Android Auto home screen or app launcher appear? [y/n] ");
