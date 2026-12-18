@@ -89,7 +89,7 @@ static void response_tests(void)
     assert(p[12]==8 && p[13]==2 && p[14]==16 && p[15]==1);
     assert(p[16]==24 && !p[17] && p[18]==32 && p[21]==40);
     assert((p[19]&128) && (p[19]&127)+128*p[20]==240);
-    assert((p[22]&128) && (p[22]&127)+128*p[23]==140);
+    assert((p[22]&128) && (p[22]&127)+128*p[23]==160);
     assert(p[24]==18 && p[25]==8 && !memcmp(p+26,"EvoBench",8));
     assert(!ev_discovery_request(p,34));
 }

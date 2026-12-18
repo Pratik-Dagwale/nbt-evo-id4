@@ -53,6 +53,10 @@ int ev_qnx_control(void *ctx, uint8_t request_type, uint8_t request,
 int ev_qnx_bulk(void *ctx, uint8_t endpoint, uint8_t *data,
                 uint16_t length, unsigned timeout_ms);
 
+/* Check both accessory pipe owners and endpoint numbers without submitting
+ * a request. The owner must still verify direction and selection. */
+int ev_qnx_bulk_bound(const ev_qnx_usb *io);
+
 #ifdef __cplusplus
 }
 #endif

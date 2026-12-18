@@ -67,7 +67,7 @@ size_t ev_discovery_response(uint8_t *out, size_t capacity)
               0x10, 1,          /* 30 fps in this profile */
               0x18, 0,          /* No horizontal margins */
               0x20, 0xf0, 1,    /* 240 total vertical margin pixels */
-              0x28, 0x8c, 1,    /* 140 dpi */
+              0x28, 0xa0, 1,    /* 160 dpi */
         0x12, 8, 'E','v','o','B','e','n','c','h'
     };
     size_t i;

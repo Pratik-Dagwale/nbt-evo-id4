@@ -3,6 +3,15 @@
 #include "peer.h"
 #include "../stream.h"
 #include <stdlib.h>
+#ifdef EV_QNX_USB_TEST_ONLY
+#include "../../qnx/tests/video_test.h"
+#endif
+
+enum { PATTERN_FRAMES=30 };
+#ifdef EV_AVC_BENCH
+#include "decoded.h"
+static enum interruption mode;
+#endif
 
 enum case_id {
     BASIC, SPLIT_READS, MULTIPART, BAD_TRUST, NO_SINK, TAMPER, PLAIN,
@@ -18,6 +27,9 @@ typedef struct {
     size_t used, offset, size;
     uint8_t pending[EV_VIDEO_MESSAGE_LIMIT + 2048];
     uint8_t media[EV_VIDEO_MESSAGE_LIMIT];
+#ifdef EV_AVC_BENCH
+    monitor display;
+#endif
 } peer;
 
 static void queue(peer *p, unsigned channel, unsigned flags,
@@ -59,7 +71,21 @@ static void media(peer *p)
 {
     const uint8_t start[]={0x80,1,8,1};
     size_t pos=0, limit=EV_TLS_RECORD_LIMIT;
-    queue(p,3,11,start,sizeof start,0);
+    if (!p->acks) queue(p,3,11,start,sizeof start,0);
+    if (p->which==PATTERN) {
+        char path[32];
+        unsigned i;
+        FILE *file;
+        uint64_t stamp=1000000ULL+(1000000ULL*p->acks)/30;
+        assert(p->acks<PATTERN_FRAMES);
+        assert(snprintf(path,sizeof path,"frame-%u.au",p->acks)>0);
+        file=fopen(path,"rb");
+        assert(file);
+        for (i=0;i<8;++i) p->media[2+i]=(uint8_t)(stamp>>(56-8*i));
+        p->size=10+fread(p->media+10,1,sizeof p->media-10,file);
+        assert(p->size>10 && feof(file) && !ferror(file) && !fclose(file));
+        if (!p->acks) assert(p->size>EV_TLS_RECORD_LIMIT);
+    }
     if (p->which==MULTIPART || p->which==WRONG_TOTAL ||
         p->which==INTERLEAVED || p->which==BAD_LAST ||
         p->which==BAD_TAG_AT_END) limit=6;
@@ -82,7 +108,7 @@ static int server_write(peer *p, const uint8_t *wire, uint16_t n)
     const uint8_t auth[]={0,3,0,4,0,4,8,0};
     uint8_t request[]={0,5,34,1,'a',42,1,'b'};
     const uint8_t offer[]={0,6,10,20,8,3,26,16,8,3,34,12,8,2,16,1,24,0,
-                           32,240,1,40,140,1,18,8,'E','v','o','B','e','n','c','h'};
+                           32,240,1,40,160,1,18,8,'E','v','o','B','e','n','c','h'};
     const uint8_t open_msg[]={0,7,8,0,16,3},opened[]={0,8,8,0};
     const uint8_t setup[]={0x80,0},configured[]={0x80,3,8,2,16,1,24,0};
     const uint8_t focus[]={0x80,8,8,1},ack[]={0x80,4,8,1,16,1},stop[]={0x80,2};
@@ -115,16 +141,19 @@ static int server_write(peer *p, const uint8_t *wire, uint16_t n)
         expect(p,3,11,wire,n,focus,sizeof focus);
         media(p);
         break;
-    case 5:
-        assert(p->deliveries==1);
+    default:
+        assert(p->step==6+p->acks && p->deliveries==1+p->acks);
         expect(p,3,11,wire,n,ack,sizeof ack);
         if (p->which==ACK_FAILED) return n-1;
         ++p->acks;
+        if (p->which==PATTERN && p->acks<PATTERN_FRAMES) {
+            p->transport.now+=33;
+            media(p);
+            break;
+        }
         queue(p,3,11,stop,sizeof stop,0);
         if (p->which==EXTRA_AT_STOP) queue(p,3,11,stop,sizeof stop,0);
         break;
-    default:
-        assert(0);
     }
     return n;
 }
@@ -151,13 +180,19 @@ static int bulk_io(void *ctx, uint8_t ep, uint8_t *buf, uint16_t len, unsigned m
 static int consume(void *ctx,const uint8_t *data,size_t n,uint64_t time,int timed)
 {
     peer *p=ctx;
-    assert(timed && time==0x0102030405060708ULL);
+    assert(timed && time==(p->which==PATTERN ?
+           1000000ULL+(1000000ULL*p->deliveries)/30 : 0x0102030405060708ULL));
     assert(n==p->size-10 && !memcmp(data,p->media+10,n));
-    assert(!p->acks && !p->deliveries);
+    assert(p->acks==p->deliveries);
     ++p->deliveries;
     if (p->which==STALE_DURING_SINK) p->transport.now+=EV_TLS_DEADLINE_MS;
     if (p->which==PATTERN) {
-        FILE *f=fopen("received.264","wb");
+        FILE *f;
+#ifdef EV_AVC_BENCH
+        if (!ev_avc_sink(p->display.decoder,data,n,time,timed)) return 0;
+        if (mode!=NORMAL) return 1;
+#endif
+        f=fopen("received.264",p->acks?"ab":"wb");
         assert(f && fwrite(data,1,n,f)==n && !fclose(f));
     }
     return p->which!=REJECT_SINK;
@@ -188,25 +223,35 @@ static void verify(enum case_id which,ev_result expected)
     memcpy(p->media,sample,sizeof sample);
     p->size=sizeof sample;
     if (which==BAD_SLICE) p->media[14]=0xe5;
-    if (which==PATTERN) {
-        FILE *f=fopen("pattern.264","rb");
-        assert(f);
-        p->size=10+fread(p->media+10,1,sizeof p->media-10,f);
-        assert(p->size>EV_TLS_RECORD_LIMIT && feof(f) && !ferror(f) && !fclose(f));
-    }
+#ifdef EV_AVC_BENCH
+    if (which==PATTERN) begin_decode(&p->display,mode);
+#endif
     ev_wired_init(&s);
     assert(ev_wired_begin(&s,&first,control,&p->transport,tick,&p->transport)==EV_OK);
     assert(ev_wired_attach(&s,&accessory,cfg,sizeof cfg)==EV_OK);
+#ifdef EV_QNX_USB_TEST_ONLY
+    assert(ev_qnx_test_video(&s,&p->transport.d,version,bulk_io,p,client,w,
+                             which==NO_SINK?NULL:consume,p)==expected);
+#else
     assert(ev_wired_exchange(&s,&accessory,version,&p->transport,w->io.rx)==EV_OK);
     assert(s.version.major==1 && s.version.minor==7 && !s.version.status &&
            !s.version.extension_size);
     assert(ev_tls_video_exchange(&s,&p->transport.d,bulk_io,p,client,w,
                                  which==NO_SINK?NULL:consume,p)==expected);
+#endif
     assert(s.phase==EV_STOPPED && s.result==expected && !s.clock && !s.instance);
     for (i=0;i<sizeof *w;++i) assert(!((uint8_t *)w)[i]);
     assert(!ev_tls_seal_record(client,sample,sizeof sample,w->packet,sizeof w->packet,&n));
+#ifdef EV_AVC_BENCH
+    if (which==PATTERN) finish_decode(&p->display,p->acks);
+    if (which==PATTERN && mode!=NORMAL) {
+        assert(expected==EV_TRANSPORT && p->deliveries==STOP_FRAME && p->acks==STOP_FRAME-1);
+    } else
+#endif
     if (expected==EV_OK) {
-        assert(p->step==6 && p->acks==1 && p->deliveries==1 && p->offset==p->used);
+        unsigned frames=which==PATTERN ? PATTERN_FRAMES:1;
+        assert(p->step==5+frames && p->acks==frames && p->deliveries==frames);
+        assert(p->offset==p->used);
     } else if (which==EXTRA_AT_STOP) {
         assert(p->acks==1 && p->deliveries==1);
     } else {
@@ -225,7 +270,12 @@ int main(int argc,char **argv)
 {
     if (argc==2 && !strcmp(argv[1],"--pattern")) {
         verify(PATTERN,EV_OK);
-        puts("Encrypted multi-record H.264 test pattern delivered intact.");
+#ifdef EV_AVC_BENCH
+        codec_cases();
+        for (mode=CAMERA;mode<=REJECT_RENDER;++mode) verify(PATTERN,EV_TRANSPORT);
+        puts("In-session decoding and six pre-emption and rendering failure tests passed.");
+#endif
+        puts("30 encrypted H.264 access units delivered intact and acknowledged in order.");
         return 0;
     }
     assert(argc==1);

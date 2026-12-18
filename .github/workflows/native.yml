@@ -17,18 +17,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Ensure FFmpeg is available for the generated H.264 pattern
+      - name: Prepare FFmpeg and the native H.264 decoder
         run: |
-          if ! command -v ffmpeg >/dev/null; then
+          if ! command -v ffmpeg >/dev/null || ! pkg-config --exists libavcodec libavutil; then
             sudo apt-get -q update
-            sudo apt-get -q install -y --no-install-recommends ffmpeg
+            sudo apt-get -q install -y --no-install-recommends ffmpeg libavcodec-dev libavutil-dev pkg-config
           fi
       - name: Run USB, secure discovery, H.264 and presentation tests
         env:
-          EV_VIDEO_PATTERN: "1"
+          EV_INLINE_AVC: "1"
         run: make test tls-test phone-test CC=gcc
       - name: Run with address and undefined behaviour sanitizers
         env:
+          EV_INLINE_AVC: "1"
           UBSAN_OPTIONS: halt_on_error=1
           ASAN_OPTIONS: halt_on_error=1
         run: make test tls-test phone-test CC=clang OUT=build/sanitized CFLAGS="-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined"

@@ -89,18 +89,25 @@ int ev_qnx_control(void *ctx, uint8_t type, uint8_t request,
     return result;
 }
 
+int ev_qnx_bulk_bound(const ev_qnx_usb *io)
+{
+    return io && io->authorised == 1 && !io->retired &&
+           io->device && !io->control && !io->phase &&
+           io->address_in >= 0x81 && io->address_in <= 0x8f &&
+           io->address_out && io->address_out <= 15 &&
+           io->bulk_in != io->bulk_out &&
+           bound(io, io->bulk_in, io->address_in) &&
+           bound(io, io->bulk_out, io->address_out);
+}
+
 int ev_qnx_bulk(void *ctx, uint8_t ep, uint8_t *data,
                 uint16_t len, unsigned ms)
 {
     ev_qnx_usb *io = ctx;
     int input;
-    if (!ready(io, len, ms) || !len || !data || io->control || io->phase ||
-        io->address_in < 0x81 || io->address_in > 0x8f ||
-        !io->address_out || io->address_out > 15 ||
+    if (!ready(io, len, ms) || !len || !data ||
         (ep != io->address_in && ep != io->address_out) ||
-        io->bulk_in == io->bulk_out ||
-        !bound(io, io->bulk_in, io->address_in) ||
-        !bound(io, io->bulk_out, io->address_out)) return -1;
+        !ev_qnx_bulk_bound(io)) return -1;
     input = ep == io->address_in;
     return transfer(io, input ? io->bulk_in : io->bulk_out, 0, 0, input,
                     data, len, ms);

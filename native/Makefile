@@ -7,13 +7,13 @@ OUT ?= build
 WARN = -std=c99 -Wall -Wextra -Werror -pedantic
 CFLAGS ?= -O2
 COMMON = $(WARN) $(CFLAGS)
-CORE = aoa.c wired.c presentation.c viewport.c discovery.c video.c
+CORE = aoa.c wired.c presentation.c viewport.c discovery.c video.c output.c
 DRIVER = qnx/usb_io.c qnx/receiver.c
-HEADERS = aoa.h wired.h presentation.h viewport.h discovery.h video.h qnx/usb_io.h qnx/receiver.h
+HEADERS = aoa.h wired.h presentation.h viewport.h discovery.h video.h output.h qnx/usb_io.h qnx/receiver.h
 ARM_CC ?= clang
 ARM_FLAGS = --target=armv7-none-eabi -mfloat-abi=soft -ffreestanding -fno-builtin -Os $(WARN)
 
-.PHONY: test tls-test phone-test arm-check qnx-lib
+.PHONY: test tls-test phone-test arm-check qnx-lib qnx-video-lib
 test: $(CORE:%.c=$(OUT)/%_test) $(OUT)/usb_io_test
 	$(OUT)/aoa_test
 	$(OUT)/wired_test
@@ -21,6 +21,7 @@ test: $(CORE:%.c=$(OUT)/%_test) $(OUT)/usb_io_test
 	$(OUT)/viewport_test
 	$(OUT)/discovery_test
 	$(OUT)/video_test
+	$(OUT)/output_test
 	$(OUT)/usb_io_test
 	@echo 'QNX adapter logic passed with a test driver. No live USB access.'
 
@@ -56,6 +57,9 @@ $(OUT)/discovery_test: discovery.c discovery.h tests/discovery_test.c | $(OUT)
 $(OUT)/video_test: video.c video.h tests/video_test.c | $(OUT)
 	$(CC) $(COMMON) video.c tests/video_test.c -o $@
 
+$(OUT)/output_test: output.c output.h presentation.c presentation.h viewport.c viewport.h tests/output_test.c | $(OUT)
+	$(CC) $(COMMON) output.c presentation.c viewport.c tests/output_test.c -o $@
+
 $(OUT)/usb_io_test: $(CORE) $(DRIVER) $(HEADERS) qnx/tests/usbdi_double.h qnx/tests/usb_io_test.c | $(OUT)
 	$(CC) $(COMMON) -D_POSIX_C_SOURCE=200809L -DEV_QNX_USB_TEST_ONLY $(CORE) $(DRIVER) qnx/tests/usb_io_test.c -o $@
 
@@ -80,3 +84,17 @@ qnx-lib: | $(OUT)
 	$(QCC) -V$(QNX_VARIANT) -Wc,-std=gnu99 -O2 -c qnx/usb_io.c -o $(OUT)/usb-io-qnx.o
 	$(QCC) -V$(QNX_VARIANT) -Wc,-std=gnu99 -O2 -c qnx/receiver.c -o $(OUT)/receiver-qnx.o
 	$(QNX_AR) rcs $(OUT)/libevowire.a $(CORE:%.c=$(OUT)/%-qnx.o) $(OUT)/usb-io-qnx.o $(OUT)/receiver-qnx.o
+
+# Optional bench archive only. The licensed SDK must be configured for the
+# exact target, with matching OpenSSL 3 and FFmpeg headers. Never take
+# includes or libraries from the build host.
+QNX_VIDEO_CPPFLAGS ?=
+QNX_BENCH_SRC = qnx/video.c tls/client.c tls/handshake.c tls/stream.c codec/avc.c
+QNX_BENCH_OBJ = $(foreach src,$(QNX_BENCH_SRC),$(OUT)/$(subst /,-,$(basename $(src)))-qnx.o)
+qnx-video-lib: qnx-lib
+	@for src in $(QNX_BENCH_SRC); do \
+	  name=$$(echo "$${src%.c}" | tr / -); \
+	  $(QCC) -V$(QNX_VARIANT) -Wc,-std=gnu99 -O2 $(QNX_VIDEO_CPPFLAGS) \
+	    -c "$$src" -o "$(OUT)/$$name-qnx.o" || exit 1; \
+	done
+	$(QNX_AR) rcs $(OUT)/libevovideo.a $(QNX_BENCH_OBJ)
