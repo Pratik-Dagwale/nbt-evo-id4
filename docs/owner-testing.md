@@ -1,0 +1,24 @@
+# Owner testing for stock NBT Evo ID4
+
+**No in-car test is ready. Keep ENET disconnected.** The receiver is development source. The existing EvoBench executable is a separate PC utility. There is no installer, no approved car-side test and no tested recovery image. An ENET cable alone cannot guarantee recovery.
+
+## What helps now
+
+Send only details you already know or can check on your disconnected phone.
+
+- Phone make and model, Android version and Android Auto app version. Android Auto is usually listed under **Settings → Apps → Android Auto**. The version appears in App info or Android Auto settings, depending on the phone.
+- Whether Android Auto has already worked over a USB data cable in a different compatible vehicle. No new test is required.
+- If already known, the factory screen size, original USB port used for music and whether the car has a factory microphone and reverse camera. No disassembly or new photos are necessary.
+- A navigation software label from the normal menu can identify the family. It does not establish the exact board revision or software interfaces. USB music playback confirms some data functionality only.
+
+Keep VINs, serial numbers, account details, diagnostic logs, firmware and activation information out of public issues. Never share passwords or one-time codes. No coding software, root access, USB debugging, adapter changes or vehicle connection is needed from the owner.
+
+## Before a live test
+
+1. An integrator needs an authorised development environment, compatible QNX toolchain and supported access to the relevant USB, display, audio and iDrive interfaces.
+2. Use an independent, recoverable bench with matching ID4 hardware and software. Validate the recovery procedure and factory behaviour before exercising any receiver code. BMW [SI B65 13 16](https://static.nhtsa.gov/odi/tsbs/2016/MC-10146964-9999.pdf) warns that moving an Evo unit between vehicles can trigger component protection. Do not swap the car's unit as an experiment.
+3. Confirm Android USB negotiation on a test phone and handle disconnects, power cycles, refusal and timeouts. Verify that normal BMW USB functions still work after every stop.
+4. Only after a supported secure session exists, verify actual navigation video on the factory display, controller input, media, microphone, voice and call routing, audio focus, camera and warning priority, sleep and wake, and reliable return to the factory UI.
+5. A specialist should document a reproducible recovery on matching hardware before considering any vehicle trial. The owner should never be responsible for rescuing a failed experiment.
+
+If these conditions cannot be established, keep the vehicle unchanged. Passing code tests does not remove the hardware risk.

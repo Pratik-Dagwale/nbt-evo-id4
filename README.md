@@ -1,4 +1,10 @@
-# EvoBench for NBT Evo ID4
+# NBT Evo ID4 and wired Android Auto
+
+**Native receiver development has started. There is no vehicle installer.** The [native C library](native/README.md) implements phone USB accessory setup and Android Auto version exchange. The QNX adapter still requires the real SDK and an independent hardware bench. There is no live display, sound or iDrive control yet. The [owner testing notes](docs/owner-testing.md) explain what can be checked without risking a car.
+
+The native source is separate from the Windows utility below. No MMI box is part of the native design. Nothing in this repository should be written to a head unit.
+
+## EvoBench desktop utility
 
 **Windows 11 x64 • USB phone test • compatibility checks • no vehicle writes**
 

@@ -1,0 +1,28 @@
+name: Native wired receiver checks
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  receiver:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run USB and session tests
+        run: make test CC=gcc
+      - name: Run with address and undefined behaviour sanitizers
+        env:
+          UBSAN_OPTIONS: halt_on_error=1
+          ASAN_OPTIONS: halt_on_error=1
+        run: make test CC=clang OUT=build/sanitized CFLAGS="-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined"
+      - name: Check ARMv7 little-endian portability of the core
+        run: make arm-check

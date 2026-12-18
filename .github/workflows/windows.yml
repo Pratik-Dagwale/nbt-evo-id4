@@ -55,6 +55,16 @@ jobs:
             Write-Host "$suite passed"
           }
 
+      - name: Exercise the portable USB transport on Windows without devices
+        run: |
+          foreach ($suite in 'aoa', 'wired') {
+            $exe = Join-Path $env:RUNNER_TEMP "native-$suite.exe"
+            & $env:CC -std=c99 -Wall -Wextra -pedantic -Werror -O2 native/aoa.c native/wired.c "native/tests/$($suite)_test.c" -o $exe
+            if ($LASTEXITCODE -ne 0) { throw "Compilation failed for native $suite" }
+            & $exe
+            if ($LASTEXITCODE -ne 0) { throw "Native $suite failed with exit code $LASTEXITCODE" }
+          }
+
       - name: Compile the Windows GUI
         run: |
           & $env:CC -std=c11 -Wall -Wextra -Werror -Os -municode -mwindows src/main.c -o EvoBench.exe -lbcrypt -lgdi32 -lcomdlg32 -lcfgmgr32 -lshell32 -luser32 -lkernel32
